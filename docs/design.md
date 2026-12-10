@@ -66,9 +66,9 @@ Issues cite these by number.
   - `asset: VestedAsset` (ContractsLibrary type: policy, name, total; ADA is the empty policy)
   - `start: Int`, `end: Int`, `step: Int` (POSIX ms)
   - `paused_at: Option<Int>`, `paused_for: Int` (ms)
-  - `last_tip_at: Int` (ms)
+  - `paid_periods: Int` (payout periods already paid)
   
-  Only `asset.total`, `end`, `paused_at`, `paused_for` and `last_tip_at` ever change.
+  Only `asset.total`, `end`, `paused_at`, `paused_for` and `paid_periods` ever change.
 - **D5 Earned and withdrawable.** `length = end - start`. `active(t) = min(t, paused_at ? t) - start - paused_for`, clamped to `[0, length]`.
   - `earned(t)`: `total` when `active >= length`, otherwise `vested_quantity(total, 0, length, active)` (ContractsLibrary `vesting/linear`, floors). It rises every second.
   - `withdrawable(t)`: the same with `active - active % step` in place of `active`, so it rises once per step.
@@ -82,16 +82,18 @@ Issues cite these by number.
   - TopUp: payer
   - Cancel: payer, guardian, or the payee's payment credential
 - **D9 Payout.** Anyone may submit. The spend handler only checks that the stream script's withdrawal is in the transaction. The withdraw handler validates every stream input spent with `Payout`:
-  - amount ≤ withdrawable − paid, where paid = `total` − asset left in the box
+  - the payout is due: `payout_period(lower) > paid_periods`, or everything has unlocked. `payout_period` counts whole payout intervals of active time, where the interval is `max(step, 1 week)`
+  - amount = withdrawable − paid, where paid = `total` − asset left in the box, so one payout pays everything unlocked
+  - the continuing datum sets `paid_periods = payout_period(lower)`
   - one payee output per stream, with an inline datum equal to the stream ID (stops double satisfaction)
   - the continuing output has the same address, datum and token, and the rest of the asset
   - when nothing is left: no continuing output, the token is burned and the reserve goes to `refund_to`
 - **D10 ADA reserve.**
-  - Each box holds at least `MIN_RESERVE` ADA beyond any streamed ADA.
-  - In a transaction, lovelace leaving stream boxes ≤ lovelace in the payee, refund and tip outputs plus the fee.
-  - Each payee output holds at most `MAX_OUTPUT_LOVELACE`.
-  - The fee is at most `MAX_FEE`, via ContractsLibrary `fee_cap_logic.fee_within_cap`.
-  - All three constants live in one module. Starting values: 5 ADA, 2 ADA, 1 ADA; #18 measures and sets the final ones.
+  - Each box holds at least `reserve_required` lovelace beyond any streamed ADA: `MIN_RESERVE` plus `(MAX_OUTPUT_LOVELACE + TIP_LOVELACE)` for each payout it can still make, `length / interval + 1 − paid_periods`. Every payout of the stream's life is funded at create, and what is left returns to `refund_to`.
+  - In a transaction, lovelace leaving stream boxes ≤ lovelace in the payee, refund and tip outputs. Boxes never pay the network fee: the submitter does, and the tip repays a payout's submitter.
+  - Each payee output holds at most `MAX_OUTPUT_LOVELACE` beyond the pay itself, so the cap limits the ADA carried with a token payout, and an ADA stream can still pay any amount.
+  - The constants live in one module. Starting values: `MIN_RESERVE` 5 ADA, `MAX_OUTPUT_LOVELACE` 2 ADA; #18 measures and sets the final ones.
+  - Example reserves: monthly over a year, 13 payouts, 32.3 ADA; per-second over 30 days, 5 payouts, 15.5 ADA; weekly or per-second over a year, 53 payouts, 116.3 ADA.
 - **D11 Protocol fee.**
   - Taken once, on create, from the payer: `floor(total * fee_bps / 10000)` of the streamed asset, paid to the treasury.
   - `fee_bps` ≤ 100 and the treasury address come from a ContractsLibrary settings UTxO read as a reference input (`current = FeeConfig { fee_bps, treasury }`).
@@ -103,8 +105,8 @@ Issues cite these by number.
 
 - **D21 Unlocked pay is final.** No action lowers `withdrawable(t) - paid` or `earned(t) - paid` at the action's own time. A pause or a top-up changes only the future, and a cancel pays at least everything unlocked.
 - **D22 Submitter tip** (cut-if-late). A payout transaction may carry one tip output to any address.
-  - Each stream in it adds at most `TIP_LOVELACE` from its own reserve.
-  - A stream tips only when `lower >= last_tip_at + max(step, 86_400_000)`, and its continuing datum sets `last_tip_at = lower`.
+  - Each stream in it adds at most `TIP_LOVELACE` from its own reserve. Starting value: 0.1 ADA; #18 measures and sets the final one.
+  - A stream pays out, and so tips, at most once per payout interval (D9). Intervals missed by a late keeper are paid in one payout with one tip.
   - Anyone who submits a payout is paid for it, so payouts do not depend on one operator.
 - **D23 Automatic payout is the default.** A payout sends what has unlocked straight to the payee's address. A payee's own claim is a fallback.
 - **D24 Fee change notice.** Settings changes apply no sooner than 24 hours after they are proposed, through the library's `next` and `next_apply`. #12 checks whether the library enforces a minimum delay on chain. If it does not, the 24 hours is a deployment rule and the README says so. A stream's fee is fixed at create and never changes.
