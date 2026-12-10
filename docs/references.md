@@ -10,7 +10,6 @@ Facts the design and pitch rely on, with where each was checked. Dates are when 
 | `is_authorized` | `lib/contracts_library/authorization.ak` | Payer, guardian and payee checks; key or script credential via withdraw zero |
 | `vested_quantity` | `lib/contracts_library/vesting/linear.ak` | Earned and withdrawable; floors, never over-releases |
 | `VestedAsset`, `bundle_well_formed` | `lib/contracts_library/vesting/types.ak`, `linear.ak` | The streamed asset and its total |
-| `fee_within_cap` | `lib/contracts_library/smart_wallet/withdrawal_scripts/fee_cap_logic.ak` | Caps the fee paid from a stream's reserve |
 | `get_settings_datum` | `lib/contracts_library/settings/utils.ak` | Reads the fee config from a reference input; settings policy and token name must be validator parameters |
 | `SettingsDatum` | `lib/contracts_library/settings/types.ak` | `current: Data`, `next`, `next_apply` for delayed changes |
 | Settings builders | `@contracts-library/meshjs` `settings` (`settingsScript`, `launchParts`, `proposeParts`, `applyParts`) | Deploying and changing settings |

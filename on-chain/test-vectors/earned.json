@@ -1,0 +1,77 @@
+{
+  "unit": "Times are POSIX milliseconds; amounts are in the asset's smallest unit.",
+  "cases": [
+    {
+      "name": "3,000 over 30 days, day 20, no pause",
+      "total": 3000,
+      "start": 0,
+      "end": 2592000000,
+      "step": 1000,
+      "paused_at": null,
+      "paused_for": 0,
+      "t": 1728000000,
+      "earned": 2000,
+      "withdrawable": 2000
+    },
+    {
+      "name": "3,000 over 30 days starting 14 days later, day 20",
+      "total": 3000,
+      "start": 1209600000,
+      "end": 3801600000,
+      "step": 1000,
+      "paused_at": null,
+      "paused_for": 0,
+      "t": 1728000000,
+      "earned": 600,
+      "withdrawable": 600
+    },
+    {
+      "name": "3,000 over 30 days, paused days 10 to 15, day 20",
+      "total": 3000,
+      "start": 0,
+      "end": 2592000000,
+      "step": 1000,
+      "paused_at": null,
+      "paused_for": 432000000,
+      "t": 1728000000,
+      "earned": 1500,
+      "withdrawable": 1500
+    },
+    {
+      "name": "12,000 over 12 monthly periods, day 45",
+      "total": 12000,
+      "start": 0,
+      "end": 31536000000,
+      "step": 2628000000,
+      "paused_at": null,
+      "paused_for": 0,
+      "t": 3888000000,
+      "earned": 1479,
+      "withdrawable": 1000
+    },
+    {
+      "name": "12,000 over 12 monthly periods, 1 ms before the second unlock",
+      "total": 12000,
+      "start": 0,
+      "end": 31536000000,
+      "step": 2628000000,
+      "paused_at": null,
+      "paused_for": 0,
+      "t": 5255999999,
+      "earned": 1999,
+      "withdrawable": 1000
+    },
+    {
+      "name": "12,000 over 12 monthly periods, at the second unlock",
+      "total": 12000,
+      "start": 0,
+      "end": 31536000000,
+      "step": 2628000000,
+      "paused_at": null,
+      "paused_for": 0,
+      "t": 5256000000,
+      "earned": 2000,
+      "withdrawable": 2000
+    }
+  ]
+}
