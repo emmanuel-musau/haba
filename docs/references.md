@@ -23,7 +23,7 @@ The library's vesting `Cancel` only recovers funds after `recovery_time`; it can
 | Pay unlocks each period (D5, D6) | Rewards paid at each epoch boundary | `cardano-ledger` docs, `reward-calculation/HowRewardCalculationWorks.md` |
 | Automatic payout (D23) | Rewards credited without a claim; withdrawn at will | same |
 | Unlocked pay is final (D21) | Rewards computed from fixed snapshots (mark, set, go) | same |
-| Payday spread over an hour (D26) | Reward calculation pulsed across the epoch | same |
+| Payouts spread over an hour (D26) | Reward calculation pulsed across the epoch | same |
 | Submitter tip (D22) | Block producers earn fees for including transactions | same |
 | Delayed fee changes (D24) | Parameter changes enacted at the next epoch boundary | `cardano-ledger` ADR 8, `adr/2024-04-30_008-pparams-update.md` |
 

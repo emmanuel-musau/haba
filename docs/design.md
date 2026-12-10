@@ -1,7 +1,7 @@
 # Design
 
 ## Product
-Rillpay streams stablecoin pay on Cardano. Pay builds up every second and unlocks each pay period. Payday runs automatically and anyone can run it, and the payer can pause or end a stream but never take back pay that is already earned.
+Rillpay streams stablecoin pay on Cardano. Pay builds up every second and unlocks each pay period. Payouts run automatically and anyone can submit them, and the payer can pause or end a stream but never take back pay that is already earned.
 
 ## How it works
 ### Pieces
@@ -13,7 +13,7 @@ Rillpay streams stablecoin pay on Cardano. Pay builds up every second and unlock
 | Payer | Funds the stream; can pause, resume, top up and cancel |
 | Guardian | Optional; can pause, resume and cancel |
 | Payee | Any Cardano address; can cancel |
-| Payday bot | Stateless script that pays unlocked pay; anyone can run it and earn the tip |
+| Payout keeper | Stateless script that pays unlocked pay; anyone can run it and earn the tip |
 | Settings | ContractsLibrary settings UTxO holding the fee rate and treasury |
 
 Any role that authorises (payer, guardian, payee) is a `Credential`: a key, a native multisig, a ContractsLibrary smart wallet or a DAO.
@@ -56,7 +56,7 @@ Issues cite these by number.
 
 ### On-chain
 - **D1 One stream, one UTxO.** A stream is a UTxO at the stream script holding the streamed asset, an ADA reserve and one stream ID token. Nothing else is held.
-- **D2 One validator, four handlers.** `validators/stream.ak` has `mint`, `spend`, `withdraw` and `publish` handlers sharing one script hash: the payment credential of every stream address, the ID token policy and the payday checker's stake credential. Parameters: the ContractsLibrary settings policy ID and token name (the library requires these as parameters, `settings/utils.ak`).
+- **D2 One validator, four handlers.** `validators/stream.ak` has `mint`, `spend`, `withdraw` and `publish` handlers sharing one script hash: the payment credential of every stream address, the ID token policy and the stake credential that validates batched payouts. Parameters: the ContractsLibrary settings policy ID and token name (the library requires these as parameters, `settings/utils.ak`).
 - **D3 Stream ID.** Minted under the stream policy on create. Name = `blake2b_256(serialise((seed, i)))`, where `seed` is an output reference the create transaction spends (named in the redeemer) and `i` is the stream's position among the transaction's new streams.
 - **D4 Datum** `StreamDatum`, inline only:
   - `payer: Credential` (authorises pause, resume, top up, cancel)
@@ -105,8 +105,8 @@ Issues cite these by number.
 - **D22 Submitter tip** (cut-if-late). A payout transaction may carry one tip output to any address.
   - Each stream in it adds at most `TIP_LOVELACE` from its own reserve.
   - A stream tips only when `lower >= last_tip_at + max(step, 86_400_000)`, and its continuing datum sets `last_tip_at = lower`.
-  - Anyone running payday is paid for it, so payday does not depend on one operator.
-- **D23 Automatic payout is the default.** Payday sends what has unlocked straight to the payee's address. A payee's own claim is a fallback.
+  - Anyone who submits a payout is paid for it, so payouts do not depend on one operator.
+- **D23 Automatic payout is the default.** A payout sends what has unlocked straight to the payee's address. A payee's own claim is a fallback.
 - **D24 Fee change notice.** Settings changes apply no sooner than 24 hours after they are proposed, through the library's `next` and `next_apply`. #12 checks whether the library enforces a minimum delay on chain. If it does not, the 24 hours is a deployment rule and the README says so. A stream's fee is fixed at create and never changes.
 
 ### Off-chain and app
@@ -115,11 +115,11 @@ Issues cite these by number.
   - Preprod: Koios through Mesh `KoiosProvider` (`@meshsdk/provider` 2.0.1); a Koios token is optional.
   - No Blockfrost: its preview network closes 15 Dec 2026, preprod 30 Dec 2026 and mainnet 31 Jan 2027.
 - **D16 No database and no server.** Reads come from Koios: `credential_utxos`, `address_utxos`, `asset_utxos`, `asset_txs`, `tx_info`, `tx_metadata`. A stream label is CIP-20 metadata on the create transaction.
-- **D17 One earned implementation off-chain** (`off-chain/src/earned.ts`), used by the bot and the app, checked against the Aiken test vectors.
+- **D17 One earned implementation off-chain** (`off-chain/src/earned.ts`), used by the keeper and the app, checked against the Aiken test vectors.
 - **D18 Test stablecoin** tUSD: native-script policy, 6 decimals, devnet and preprod only.
 - **D19 App:** React, Vite, TypeScript, Tailwind, Mesh CIP-30 wallet. Static build, started with `just frontend`.
 - **D25 Outcome before signing.** The app evaluates every transaction and shows each party's amount and the exact fee before the wallet asks for a signature.
-- **D26 Payday is spread out.** The bot pays in batches over the 60 minutes after each unlock, sized from #18's measurements.
+- **D26 Payouts are spread out.** The keeper pays in batches over the 60 minutes after each unlock, sized from #18's measurements.
 - **D27 Defaults.** Start now, monthly, 12 periods, payer as guardian. A stream needs four inputs: payee, amount, length and asset.
 - **D20 Stated limits:**
   - Amounts and addresses are public.
