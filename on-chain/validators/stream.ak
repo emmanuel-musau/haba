@@ -4,6 +4,7 @@ use cardano/certificate.{Certificate}
 use cardano/transaction.{OutputReference, Transaction}
 use rillpay/mint
 use rillpay/payout
+use rillpay/publish
 use rillpay/spend
 use rillpay/types.{Close, Create, MintRedeemer, SpendRedeemer, StreamDatum}
 
@@ -33,8 +34,8 @@ validator stream(settings_policy: PolicyId, settings_token_name: AssetName) {
     payout.validate(tx, own)
   }
 
-  publish(_redeemer: Data, _certificate: Certificate, _tx: Transaction) {
-    fail @"publish: not implemented"
+  publish(_redeemer: Data, certificate: Certificate, _tx: Transaction) {
+    publish.allows(certificate)
   }
 
   else(_) {
