@@ -8,14 +8,12 @@ use cardano/transaction.{
 use contracts_library/settings/types.{SettingsDatum} as settings_types
 use contracts_library/vesting/types.{VestedAsset} as vesting_types
 use rillpay/earned.{stream_id}
-use rillpay/fixtures.{ada_stream, month, own, payer_key, stream, tusd}
+use rillpay/fixtures.{
+  ada_stream, month, own, payer_key, settings_name, settings_policy, stream,
+  tusd,
+}
 use rillpay/mint.{close, create}
 use rillpay/types.{FeeConfig, StreamDatum}
-
-const settings_policy =
-  #"22222222222222222222222222222222222222222222222222222222"
-
-const settings_name = "settings"
 
 const seed = OutputReference { transaction_id: #"55", output_index: 0 }
 

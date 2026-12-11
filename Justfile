@@ -28,6 +28,10 @@ test-off-chain:
     @echo '{{BOLD + CYAN}}▶ off-chain · testing · MeshJS{{NORMAL}}'
     @just -f off-chain/Justfile test
 
+# Deploy the protocol to <network> (devnet or preprod); see off-chain/Justfile.
+deploy network *args:
+    @just -f off-chain/Justfile deploy {{network}} {{args}}
+
 # --- Devnet (Yaci DevKit) ---
 test-integration:
     @echo '{{BOLD + CYAN}}▶ devnet · integration test · Yaci DevKit{{NORMAL}}'

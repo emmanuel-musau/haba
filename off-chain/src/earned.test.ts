@@ -1,9 +1,10 @@
 import { readFileSync } from "node:fs";
 
+import { customNetwork } from "@meshsdk/core";
 import { describe, expect, it } from "vitest";
 
 import { bundledConstants } from "./blueprint.generated.js";
-import { earned, nextUnlock, payoutDue, payoutPeriod, reserveRequired, withdrawable } from "./earned.js";
+import { earned, epochSchedule, nextUnlock, payoutDue, payoutPeriod, reserveRequired, withdrawable } from "./earned.js";
 
 const { cases } = JSON.parse(readFileSync("../on-chain/test-vectors/earned.json", "utf8"));
 
@@ -44,5 +45,25 @@ describe.runIf(bundledConstants !== null)("earned", () => {
     expect(nextUnlock({ ...d, pausedFor: 5n }, d.start + step - 1n)).toBe(d.start + step + 5n);
     expect(nextUnlock(d, d.end)).toBeNull();
     expect(nextUnlock({ ...d, pausedAt: d.start }, d.start)).toBeNull();
+  });
+});
+
+describe("epochSchedule", () => {
+  it("starts at the next preprod epoch boundary", () => {
+    // Koios epoch_info: preprod epoch 330 starts at 1796601600 s.
+    expect(epochSchedule("preprod", 1_796_601_599_999n, 2n)).toEqual({
+      start: 1_796_601_600_000n,
+      end: 1_797_465_600_000n,
+      step: 432_000_000n,
+    });
+  });
+
+  it("follows a devnet's own epoch length", () => {
+    const devnet = customNetwork({ systemStart: 1_796_992_844_000, slotLengthMs: 1000, epochLength: 600 });
+    expect(epochSchedule(devnet, 1_797_001_244_005n, 1n)).toEqual({
+      start: 1_797_001_844_000n,
+      end: 1_797_002_444_000n,
+      step: 600_000n,
+    });
   });
 });

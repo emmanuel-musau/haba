@@ -6,6 +6,7 @@ import {
   KoiosProvider,
   MeshWallet,
   NetworkInput,
+  resolveRewardAddress,
   YaciProvider,
 } from "@meshsdk/core";
 
@@ -41,6 +42,8 @@ export type GiftCardEnv = {
   networkId: 0 | 1;
   provider: ProviderConfig;
   mnemonic: string[];
+  /** The treasury a first deploy launches the settings with; the deploy wallet when unset. */
+  treasury?: string;
 };
 
 export type EnvResult =
@@ -84,6 +87,9 @@ export function loadEnv(
 
   // A signing wallet is needed in both modes.
   if (!mnemonicRaw.trim()) missing.push("MNEMONIC");
+  const treasury = (process.env.TREASURY_ADDRESS ?? "").trim();
+  const prefix = network === "mainnet" ? "addr1" : "addr_test1";
+  if (treasury && !treasury.startsWith(prefix)) missing.push(`TREASURY_ADDRESS (an ${prefix} address)`);
   if (missing.length > 0) return { ok: false, missing };
 
   return {
@@ -93,8 +99,44 @@ export function loadEnv(
       networkId: NETWORK_IDS[network],
       provider,
       mnemonic: mnemonicRaw.trim().split(/\s+/),
+      ...(treasury && { treasury }),
     },
   };
+}
+
+/**
+ * Yaci Store answers in fields Mesh's YaciProvider does not read: a transaction's `invalid`
+ * instead of `valid_contract`, and no registration status on an account.
+ */
+class DevnetProvider extends YaciProvider {
+  override async fetchTxInfo(hash: string) {
+    const info = await super.fetchTxInfo(hash);
+    const { invalid } = await this.get(`txs/${hash}`);
+    return typeof invalid === "boolean" ? { ...info, validContract: !invalid } : info;
+  }
+
+  override async fetchAccountInfo(address: string) {
+    const info = await super.fetchAccountInfo(address);
+    const stake = address.startsWith("addr") ? resolveRewardAddress(address) : address;
+    const later = (a: number[], b: number[]) => {
+      const i = a.findIndex((v, j) => v !== b[j]);
+      return i >= 0 && a[i]! > b[i]!;
+    };
+    const latest = async (kind: string) => {
+      let last: number[] | undefined;
+      for (let page = 1; ; page++) {
+        const certs: any[] = await this.get(`stake/${kind}?count=100&page=${page}`);
+        for (const c of certs) {
+          const at = [c.slot, c.tx_index, c.cert_index];
+          if (c.address === stake && (!last || later(at, last))) last = at;
+        }
+        if (certs.length < 100) return last;
+      }
+    };
+    const registered = await latest("registrations");
+    const deregistered = await latest("deregistrations");
+    return { ...info, active: !!registered && (!deregistered || later(registered, deregistered)) };
+  }
 }
 
 /** Construct the chain provider described by the resolved environment. */
@@ -102,8 +144,8 @@ export function createProvider(config: ProviderConfig): ChainProvider {
   if (config.kind === "yaci") {
     // Two-arg form wires up the faucet/topup admin API when available.
     return config.adminUrl
-      ? new YaciProvider(config.url, config.adminUrl)
-      : new YaciProvider(config.url);
+      ? new DevnetProvider(config.url, config.adminUrl)
+      : new DevnetProvider(config.url);
   }
   const network = KOIOS_NETWORKS[config.network];
   if (config.token) return new KoiosProvider(network, config.token);
@@ -151,21 +193,15 @@ export async function resolveNetwork(
 }
 
 /**
- * Wire up a provider (Yaci devnet or Koios, per the environment), a
- * mnemonic-backed MeshWallet, and a GiftCardContract. The contract uses the
- * blueprint bundled at build time. The wallet is initialized and ready to use.
- * Backend convenience; a frontend passes its CIP-30 wallet API and constructs
- * GiftCardContract directly.
+ * A provider for the environment, a mnemonic-backed MeshWallet that shares it,
+ * and the network to build for. The wallet is initialized and ready to use.
  */
-export async function createGiftCardContractFromEnv(options: {
-  env: GiftCardEnv;
-}): Promise<{
-  contract: GiftCardContract;
-  wallet: MeshWallet;
+export async function connect(env: GiftCardEnv): Promise<{
   provider: ChainProvider;
+  wallet: MeshWallet;
+  network: NetworkInput;
 }> {
-  const { env } = options;
-  // The wallet and the contract share this one provider object on purpose:
+  // The wallet and the builder share this one provider object on purpose:
   // MeshWallet reads its UTxOs through the provider's shared cache (kept for
   // 10 s), and each transaction's submit() clears that cache, so the next
   // build sees the UTxOs the last one spent as gone.
@@ -177,15 +213,27 @@ export async function createGiftCardContractFromEnv(options: {
     key: { type: "mnemonic", words: env.mnemonic },
   });
   await wallet.init();
+  return { provider, wallet, network: await resolveNetwork(env, provider) };
+}
 
-  const contract = new GiftCardContract({
-    provider,
-    network: await resolveNetwork(env, provider),
-    wallet,
-  });
-
+/**
+ * Wire up a provider (Yaci devnet or Koios, per the environment), a
+ * mnemonic-backed MeshWallet, and a GiftCardContract. The contract uses the
+ * blueprint bundled at build time. Backend convenience; a frontend passes its
+ * CIP-30 wallet API and constructs GiftCardContract directly.
+ */
+export async function createGiftCardContractFromEnv(options: {
+  env: GiftCardEnv;
+}): Promise<{
+  contract: GiftCardContract;
+  wallet: MeshWallet;
+  provider: ChainProvider;
+}> {
+  const { provider, wallet, network } = await connect(options.env);
+  const contract = new GiftCardContract({ provider, network, wallet });
   return { contract, wallet, provider };
 }
+
 /**
  * On a local Yaci devnet, fund an address from the built-in faucet so a fresh
  * wallet has something to spend. No-op on Koios (use a pre-funded wallet

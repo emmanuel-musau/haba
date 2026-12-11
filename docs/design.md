@@ -75,7 +75,8 @@ Issues cite these by number.
   - `withdrawable(t)`: the same with `active - active % step` in place of `active`, so it rises once per step.
   - Both stay constant while paused. Both equal `total` at the effective end, `end + paused_for`.
 - **D6 Step is the unlock period.** `0 < step <= length`. Payouts take `withdrawable`; Cancel pays `earned`.
-  - Presets: every second (`step = 1000`), weekly, and monthly (`length / 12` for 12 periods).
+  - Presets: every second (`step = 1000`), weekly, every epoch, and monthly (`length / 12` for 12 periods).
+  - Every epoch: `step` is one epoch of the network (5 days on preprod and mainnet) and the stream starts at the first epoch boundary after now, so pay unlocks at each epoch boundary and is paid once per epoch. `epochSchedule` in `off-chain/src/earned.ts` gives `start`, `end` and `step` from the network's slot clock.
   - Equal steps drift from calendar dates by up to about two days, and the UI says so.
 - **D7 Time.** The validity range is finite and at most 600,000 ms wide. Payout and Resume read the lower bound; Pause and Cancel read the upper bound. Each choice favours the payee.
 - **D8 Roles** use `contracts_library/authorization.is_authorized`, so any role can be a key, a native multisig, a smart wallet or a DAO.
@@ -83,7 +84,7 @@ Issues cite these by number.
   - TopUp: payer
   - Cancel: payer, guardian, or the payee's payment credential
 - **D9 Payout.** Anyone may submit. The spend handler only checks that the stream script's withdrawal is in the transaction. The withdraw handler validates every stream input spent with `Payout`, found by its redeemer in the transaction, and needs at least one:
-  - the payout is due: `payout_period(lower) > paid_periods`, or everything has unlocked. `payout_period` counts whole payout intervals of active time, where the interval is `max(step, 1 week)`
+  - the payout is due: `payout_period(lower) > paid_periods`, or everything has unlocked. `payout_period` counts whole payout intervals of active time, where the interval is `max(step, 5 days)` (`min_payout_interval_ms`, one epoch on preprod and mainnet)
   - amount = withdrawable − `paid`, so one payout pays everything unlocked
   - the continuing datum sets `paid_periods = payout_period(lower)` and adds the amount to `paid`
   - one payee output per stream, with an inline datum equal to the stream ID (stops double satisfaction)
@@ -95,14 +96,14 @@ Issues cite these by number.
   - Each payee output holds at most `MAX_OUTPUT_LOVELACE` beyond the pay itself, so the cap limits the ADA carried with a token payout, and an ADA stream can still pay any amount.
   - Cancel follows the same rules: the payee output and the refund output both carry the stream ID as their inline datum, the payee output holds at most `MAX_OUTPUT_LOVELACE` beyond any ADA pay, and the two outputs together hold at least the box's lovelace.
   - The constants live in one module. Starting values: `MIN_RESERVE` 5 ADA, `MAX_OUTPUT_LOVELACE` 2 ADA; #18 measures and sets the final ones.
-  - Example reserves: monthly over a year, 13 payouts, 32.3 ADA; per-second over 30 days, 5 payouts, 15.5 ADA; weekly or per-second over a year, 53 payouts, 116.3 ADA.
+  - Example reserves: monthly over a year, 13 payouts, 32.3 ADA; weekly over a year, 53 payouts, 116.3 ADA; every epoch or per-second over a year, 74 payouts, 160.4 ADA; per-second over 30 days, 7 payouts, 19.7 ADA.
 - **D11 Protocol fee.**
   - Taken once, on create, from the payer: `floor(total * fee_bps / 10000)` of the streamed asset, paid to the treasury. When that rounds to 0, no treasury output is required.
   - `fee_bps` ≤ 100 and the treasury address come from a ContractsLibrary settings UTxO read as a reference input (`current = FeeConfig { fee_bps, treasury }`).
   - Changes use the library's delayed apply (D24).
   - Payouts carry no fee, so the payee receives everything earned.
 - **D12 Address.** A stream box address is the stream script payment credential plus any stake credential the payer chooses at create, usually their own, or none. The contract does not check the stake part at create, and continuing outputs keep the exact address.
-- **D13 Registration.** The stream script's stake credential is registered once at deploy. The publish handler allows that and nothing else. Registration uses the Conway certificate with a deposit (Mesh `registerStakeCertificate`), which needs the script witness; the legacy certificate without a deposit skips the script in Conway and is removed in Dijkstra.
+- **D13 Registration.** Each stream script version's stake credential is registered once at deploy. The publish handler allows that, and deregistration only in a transaction that burns the settings NFT, which only the settings Close by `apply_auth` can do. Nothing else. Registration uses the Conway certificate with a deposit (Mesh `registerStakeCertificate`), which needs the script witness; the legacy certificate without a deposit skips the script in Conway and is removed in Dijkstra. Deploy publishes each stream script version once as a reference script at a native `sig` script of the deployer's key (D28). `retire` (`off-chain/src/deploy.ts`) closes the settings and deregisters every version's credential in one transaction, since after the burn none can be deregistered, then reclaims every reference script in a second, returning all the deposits. After it, no stream can be created, and payouts of streams still open stop until anyone registers the credentials again; cancels still work.
 - **D14 One asset per create transaction.** A batch of streams shares one asset.
 
 - **D21 Unlocked pay is final.** No action lowers `withdrawable(t) - paid` or `earned(t) - paid` at the action's own time. A pause or a top-up changes only the future, and a cancel pays at least everything unlocked.
@@ -111,7 +112,7 @@ Issues cite these by number.
   - A stream pays out, and so tips, at most once per payout interval (D9). Intervals missed by a late keeper are paid in one payout with one tip.
   - Anyone who submits a payout is paid for it, so payouts do not depend on one operator.
 - **D23 Automatic payout is the default.** A payout sends what has unlocked straight to the payee's address. A payee's own claim is a fallback.
-- **D24 Fee change notice.** Settings changes apply no sooner than 24 hours after they are proposed, through the library's `next` and `next_apply`. #12 checks whether the library enforces a minimum delay on chain. If it does not, the 24 hours is a deployment rule and the README says so. A stream's fee is fixed at create and never changes.
+- **D24 Fee change notice.** Settings changes apply no sooner than 24 hours after they are proposed, through the library's `next` and `next_apply`. The library enforces the delay on chain: a proposal needs `next_apply >= upper bound + apply_delay` (`contracts_library/settings/spend.ak:52`) and an apply needs its lower bound at or after `next_apply` (`spend.ak:86`). `apply_delay` is a settings script parameter with no floor (`spend.ak:28`), so `just deploy` sets it to 86,400,000 ms on preprod and 60,000 ms on the devnet, so a change can be tried end to end there. `just deploy <network> propose --fee-bps N [--treasury ADDR]` and `just deploy <network> apply` make the change. The settings output holds 2.5 ADA: the library's 1.5 ADA launch default is below the minimum for a datum with a pending change (1,905,020 lovelace with two base addresses), and propose keeps the output's value. A stream's fee is fixed at create and never changes.
 
 ### Off-chain and app
 - **D15 Providers.**
@@ -124,6 +125,13 @@ Issues cite these by number.
 - **D19 App:** React, Vite, TypeScript, Tailwind, Mesh CIP-30 wallet. Static build, started with `just frontend`.
 - **D25 Outcome before signing.** The app evaluates every transaction and shows each party's amount and the exact fee before the wallet asks for a signature.
 - **D26 Payouts are spread out.** The keeper pays in batches over the 60 minutes after each unlock, sized from #18's measurements.
+- **D28 Deployment record.** `deployments/<network>.json` holds the live deployment and `<network>.history.jsonl` every change to it, one event per line; both are committed for preprod and ignored for the devnet.
+  - The record has `format: 1`, the settings (policy, address, seed, owner, apply delay, and the fee datum as last read from the chain), the stream versions, and `current`, the version new streams are created under.
+  - A stream version is a published stream script: its hash, reward address, reference UTxO, registration, and the build it came from (git commit, whether `on-chain/` had uncommitted changes, compiler). The blueprint does not record build options such as the trace level, so a preprod version must come from a committed `just build`; deploy refuses a dirty one.
+  - A build whose script hash is new becomes the next version. Earlier versions stay registered with their reference scripts, because their streams still need them to pay out. A build matching an earlier version makes it `current` again without a transaction.
+  - Events: `settings-launched`, `stream-published`, `stake-registered`, `current-version`, `fee-proposed`, `fee-applied`, `retired` and `reset`. `retired` and `reset` keep a snapshot of the record they end. On the devnet, a record whose settings are gone and whose seed is spent is a reset chain: it moves into the history and a fresh deployment starts. On preprod that stops deploy instead.
+  - The first launch sets the treasury from `TREASURY_ADDRESS` in `off-chain/.env`, or to the deploy wallet's address when it is blank; the deploy wallet's key is always the owner. After launch only propose and apply change the treasury, and deploy warns when `TREASURY_ADDRESS` differs from the one on chain.
+  - `just deploy <network> status` shows the record next to the chain: the fee datum, and each version's reference script and registration.
 - **D27 Defaults.** Start now, monthly, 12 periods, payer as guardian. A stream needs four inputs: payee, amount, length and asset.
 - **D20 Stated limits:**
   - Amounts and addresses are public.

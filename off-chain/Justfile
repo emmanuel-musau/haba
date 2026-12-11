@@ -38,5 +38,14 @@ create token lovelace: _install
 redeem txhash: _install
     npx tsx src/cli.ts redeem {{txhash}}
 
+# Bring <network> (devnet or preprod) to the current build: launch the fee
+# settings, publish a new stream script version and register its stake
+# credential, recorded in ../deployments/<network>.json with every change
+# appended to <network>.history.jsonl. A second run changes nothing. Other
+# commands: status, propose --fee-bps N [--treasury ADDR], apply, retire.
+deploy network *args: _install
+    @npm run --silent bundle-blueprint
+    @npx tsx src/deploy.ts {{network}} {{args}}
+
 clean:
     @rm -rf node_modules dist

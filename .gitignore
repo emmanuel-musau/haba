@@ -23,6 +23,8 @@ node_modules/
 Thumbs.db
 
 # Local devnet runtime output
+deployments/devnet.json
+deployments/devnet.history.jsonl
 devnet/.yaci-devnet.log
 devnet/logs/
 devnet/yaci-cli.history
