@@ -32,6 +32,7 @@ import {
 
 import { findValidator, LANGUAGE_VERSION } from "./blueprint.js";
 import { bundledBlueprint, bundledConstants } from "./blueprint.generated.js";
+import { settingsUtxo as settingsUtxoOf } from "./create.js";
 import { feeConfigFromData, feeConfigToData } from "./datum.js";
 import { connect, Env, loadEnv, topupOnDevnet } from "./node.js";
 
@@ -213,8 +214,7 @@ async function open(env: Env, network: Target) {
     console.log(`${label}: ${built.txHash}`);
     return built;
   };
-  const settingsUtxo = async (s: NonNullable<Deployment["settings"]>) =>
-    (await provider.fetchAddressUTxOs(s.address, s.policyId + s.tokenName))[0];
+  const settingsUtxo = (s: NonNullable<Deployment["settings"]>) => settingsUtxoOf(provider, s);
   /** The output `ref` if it is still unspent: `fetchUTxOs` by hash also returns spent outputs. */
   const unspent = async (ref: Ref & { address: string }) =>
     (await provider.fetchAddressUTxOs(ref.address)).find(

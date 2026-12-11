@@ -1,4 +1,4 @@
-// Checks the compiled earned functions against test-vectors/earned.json.
+// Checks the compiled earned functions and payment stream IDs against test-vectors/.
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -25,10 +25,12 @@ const datum = (c) =>
   `Constr 0 [B #, B #, I ${c.total}], I ${c.start}, I ${c.end}, I ${c.pay_period}, ` +
   `${option(c.paused_at)}, I ${c.paused_for}, I ${c.paid_periods}, I 0, ${kind(c.kind)}]`;
 
+const run = (file, args) => JSON.parse(execFileSync("aiken", ["uplc", "eval", "-c", file, ...args])).result;
+
 const evaluate = (file, c, withTime) => {
   const args = [`(con data (${datum(c)}))`, ...(withTime ? [`(con data (I ${c.t}))`] : [])];
-  const out = execFileSync("aiken", ["uplc", "eval", "-c", file, ...args]);
-  const match = /\(con (?:integer|bool) (-?\d+|True|False)\)/.exec(JSON.parse(out).result);
+  const out = run(file, args);
+  const match = /\(con (?:integer|bool) (-?\d+|True|False)\)/.exec(out);
   if (!match) throw new Error(`${c.name}: unexpected result ${out}`);
   return match[1] === "True" ? true : match[1] === "False" ? false : Number(match[1]);
 };
@@ -50,5 +52,16 @@ for (const c of cases) {
     }
   }
 }
-console.log(`${cases.length} earned vectors, ${failures} failed.`);
+
+const ids = JSON.parse(readFileSync("test-vectors/payment-stream-id.json", "utf8")).cases;
+const idFile = compiled("payment_stream_id");
+for (const c of ids) {
+  const seed = `Constr 0 [B #${c.seed.tx_hash}, I ${c.seed.output_index}]`;
+  const actual = /#([0-9a-f]*)/.exec(run(idFile, [`(con data (${seed}))`, `(con data (I ${c.i}))`]))?.[1];
+  if (actual !== c.id) {
+    failures++;
+    console.error(`✗ payment_stream_id(${c.seed.tx_hash}#${c.seed.output_index}, ${c.i}) = ${actual}, expected ${c.id}`);
+  }
+}
+console.log(`${cases.length} earned and ${ids.length} payment stream ID vectors, ${failures} failed.`);
 process.exit(failures === 0 ? 0 : 1);
