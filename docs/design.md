@@ -82,16 +82,16 @@ Issues cite these by number.
   - Pause, Resume: payer or guardian
   - TopUp: payer
   - Cancel: payer, guardian, or the payee's payment credential
-- **D9 Payout.** Anyone may submit. The spend handler only checks that the stream script's withdrawal is in the transaction. The withdraw handler validates every stream input spent with `Payout`:
+- **D9 Payout.** Anyone may submit. The spend handler only checks that the stream script's withdrawal is in the transaction. The withdraw handler validates every stream input spent with `Payout`, found by its redeemer in the transaction, and needs at least one:
   - the payout is due: `payout_period(lower) > paid_periods`, or everything has unlocked. `payout_period` counts whole payout intervals of active time, where the interval is `max(step, 1 week)`
   - amount = withdrawable − `paid`, so one payout pays everything unlocked
   - the continuing datum sets `paid_periods = payout_period(lower)` and adds the amount to `paid`
   - one payee output per stream, with an inline datum equal to the stream ID (stops double satisfaction)
   - the continuing output has the same address, datum and token, and the rest of the asset
-  - when nothing is left: no continuing output, the token is burned and the reserve goes to `refund_to`
+  - when nothing is left: no continuing output, the token is burned and the reserve goes to `refund_to` in an output whose inline datum is the stream ID
 - **D10 ADA reserve.**
   - Each box holds at least `reserve_required` lovelace beyond any streamed ADA: `MIN_RESERVE` plus `(MAX_OUTPUT_LOVELACE + TIP_LOVELACE)` for each payout it can still make, `length / interval + 1 − paid_periods`. Every payout of the stream's life is funded at create, and what is left returns to `refund_to`.
-  - In a transaction, lovelace leaving stream boxes ≤ lovelace in the payee, refund and tip outputs. Boxes never pay the network fee: the submitter does, and the tip repays a payout's submitter.
+  - In a payout, each box loses at most the lovelace in its own payee and refund outputs plus `TIP_LOVELACE`. The difference is the submitter's tip (D22); beyond it, boxes never pay the network fee, and one box's reserve never covers another's.
   - Each payee output holds at most `MAX_OUTPUT_LOVELACE` beyond the pay itself, so the cap limits the ADA carried with a token payout, and an ADA stream can still pay any amount.
   - Cancel follows the same rules: the payee output and the refund output both carry the stream ID as their inline datum, the payee output holds at most `MAX_OUTPUT_LOVELACE` beyond any ADA pay, and the two outputs together hold at least the box's lovelace.
   - The constants live in one module. Starting values: `MIN_RESERVE` 5 ADA, `MAX_OUTPUT_LOVELACE` 2 ADA; #18 measures and sets the final ones.
@@ -106,7 +106,7 @@ Issues cite these by number.
 - **D14 One asset per create transaction.** A batch of streams shares one asset.
 
 - **D21 Unlocked pay is final.** No action lowers `withdrawable(t) - paid` or `earned(t) - paid` at the action's own time. A pause or a top-up changes only the future, and a cancel pays at least everything unlocked.
-- **D22 Submitter tip** (cut-if-late). A payout transaction may carry one tip output to any address.
+- **D22 Submitter tip** (cut-if-late). A payout may pay its submitter up to `TIP_LOVELACE` from each stream's own reserve, in any output or toward the network fee. The contract cannot tell a tip output from the submitter's change, so it limits the amount, not the output.
   - Each stream in it adds at most `TIP_LOVELACE` from its own reserve. Starting value: 0.1 ADA; #18 measures and sets the final one.
   - A stream pays out, and so tips, at most once per payout interval (D9). Intervals missed by a late keeper are paid in one payout with one tip.
   - Anyone who submits a payout is paid for it, so payouts do not depend on one operator.

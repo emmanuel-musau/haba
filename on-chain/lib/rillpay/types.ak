@@ -32,11 +32,6 @@ pub type MintRedeemer {
   Close
 }
 
-/// The stream inputs a batched payout pays.
-pub type PayoutRedeemer {
-  streams: List<OutputReference>,
-}
-
 /// The `current` value of the ContractsLibrary settings UTxO.
 pub type FeeConfig {
   fee_bps: Int,

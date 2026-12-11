@@ -1,4 +1,7 @@
+use aiken/collection/dict
+use aiken/collection/list
 use cardano/assets.{AssetName, Assets, PolicyId}
+use cardano/transaction.{InlineDatum, Output, Transaction}
 use contracts_library/vesting/types.{VestedAsset} as vesting_types
 use rillpay/earned.{reserve_required}
 use rillpay/types.{StreamDatum}
@@ -29,4 +32,30 @@ pub fn holds(
     ),
     assets.lovelace_of(value) >= reserve_required(datum) + unpaid_lovelace,
   }
+}
+
+/// The ID of the stream whose box is `box`; the box holds exactly one token under `own`.
+pub fn id_of(box: Output, own: PolicyId) -> AssetName {
+  expect [Pair(id, 1)] = dict.to_pairs(assets.tokens(box.value, own))
+  id
+}
+
+/// The one output holding the stream ID, at the box's own address and with no reference script.
+pub fn continuing(
+  tx: Transaction,
+  box: Output,
+  own: PolicyId,
+  id: AssetName,
+) -> Output {
+  expect [output] = list.filter(
+    tx.outputs,
+    fn(output) { assets.quantity_of(output.value, own, id) > 0 },
+  )
+  expect output.address == box.address && output.reference_script == None
+  output
+}
+
+/// Outputs tagged for the stream: their inline datum is its ID.
+pub fn tagged(tx: Transaction, id: AssetName) -> List<Output> {
+  list.filter(tx.outputs, fn(output) { output.datum == InlineDatum(id) })
 }

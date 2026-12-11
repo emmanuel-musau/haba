@@ -1,8 +1,9 @@
-use cardano/address.{Credential}
+use cardano/address.{Credential, Script}
 use cardano/assets.{AssetName, PolicyId}
 use cardano/certificate.{Certificate}
 use cardano/transaction.{OutputReference, Transaction}
 use rillpay/mint
+use rillpay/payout
 use rillpay/spend
 use rillpay/types.{Close, Create, MintRedeemer, SpendRedeemer, StreamDatum}
 
@@ -27,8 +28,9 @@ validator stream(settings_policy: PolicyId, settings_token_name: AssetName) {
     spend.validate(tx, own_ref, datum, redeemer)
   }
 
-  withdraw(_redeemer: Data, _account: Credential, _tx: Transaction) {
-    fail @"withdraw: not implemented"
+  withdraw(_redeemer: Data, account: Credential, tx: Transaction) {
+    expect Script(own) = account
+    payout.validate(tx, own)
   }
 
   publish(_redeemer: Data, _certificate: Certificate, _tx: Transaction) {
