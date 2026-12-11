@@ -210,10 +210,13 @@ async function open(env: GiftCardEnv, network: Target) {
     (await provider.fetchAddressUTxOs(ref.address)).find(
       (u) => u.input.txHash === ref.txHash && u.input.outputIndex === ref.outputIndex,
     );
+  /** Whether the stake credential of `rewardAddress` is registered on chain now. */
+  const registered = (rewardAddress: string) =>
+    provider.fetchAccountInfo(rewardAddress).then((a) => a.active, () => false);
   /** The first slot start at or after `ms`, so a lower bound never falls before it. */
   const slotStartFrom = (ms: number) => slotToBeginUnixTime(unixTimeToEnclosingSlot(ms - 1, clock) + 1, clock);
 
-  return { provider, wallet, builder, send, settingsUtxo, unspent, slotStartFrom };
+  return { provider, wallet, builder, send, settingsUtxo, unspent, registered, slotStartFrom };
 }
 
 type Options = { file?: string };
@@ -229,7 +232,7 @@ export async function deploy(
   network: Target,
   { file = deploymentPath(network) }: Options = {},
 ): Promise<{ deployment: Deployment; changed: boolean }> {
-  const { provider, wallet, builder, send, settingsUtxo, unspent } = await open(env, network);
+  const { provider, wallet, builder, send, settingsUtxo, unspent, registered } = await open(env, network);
   let d: Deployment = readDeployment(network, file) ?? { format: 1, network, streams: [] };
   const save = () => write(file, d);
   const address = await wallet.getChangeAddress();
@@ -360,11 +363,7 @@ export async function deploy(
     });
   }
 
-  const registered = await provider
-    .fetchAccountInfo(stream.rewardAddress)
-    .then((a) => a.active)
-    .catch(() => false);
-  if (!registered) {
+  if (!(await registered(stream.rewardAddress))) {
     await fundOnDevnet();
     const reference = await unspent(stream.reference!);
     const built = await send(`Stake credential v${stream.version} registered`, [
@@ -464,7 +463,7 @@ export async function applyFee(env: GiftCardEnv, network: Target, { file = deplo
  * stop until the credentials are registered again.
  */
 export async function retire(env: GiftCardEnv, network: Target, { file = deploymentPath(network) }: Options = {}) {
-  const { send, settingsUtxo, unspent } = await open(env, network);
+  const { send, settingsUtxo, unspent, registered } = await open(env, network);
   const d = readDeployment(network, file);
   if (d?.format !== 1 || !d.settings) throw new Error(`No deployment in ${file}`);
   const { settings } = d;
@@ -473,7 +472,8 @@ export async function retire(env: GiftCardEnv, network: Target, { file = deploym
   const settingsNow = await settingsUtxo(settings);
   if (settingsNow) {
     const deregistrations = [];
-    for (const v of d.streams.filter((v) => v.registered)) {
+    for (const v of d.streams) {
+      if (!(await registered(v.rewardAddress))) continue;
       const reference = v.reference && (await unspent(v.reference));
       if (!reference) throw new Error(`The stream v${v.version} reference script is not on chain`);
       deregistrations.push(
@@ -508,7 +508,7 @@ export async function retire(env: GiftCardEnv, network: Target, { file = deploym
 
 /** What `file` records, next to what the chain holds now. */
 export async function status(env: GiftCardEnv, network: Target, { file = deploymentPath(network) }: Options = {}) {
-  const { provider, settingsUtxo, unspent } = await open(env, network);
+  const { settingsUtxo, unspent, registered } = await open(env, network);
   const d = readDeployment(network, file);
   const history = readHistory(file).map(({ at, event }) => `${at} ${event}`);
   if (d?.format !== 1 || !d.settings) return { recorded: d, history, chain: null };
@@ -520,10 +520,7 @@ export async function status(env: GiftCardEnv, network: Target, { file = deploym
       current: v.version === d.current,
       scriptHash: v.scriptHash,
       reference: !!(v.reference && (await unspent(v.reference))),
-      registered: await provider
-        .fetchAccountInfo(v.rewardAddress)
-        .then((a) => a.active)
-        .catch(() => false),
+      registered: await registered(v.rewardAddress),
     });
   }
   return { recorded: d, history, chain: { fee: utxo ? readSettings(utxo, env.networkId).fee : null, streams } };

@@ -29,7 +29,8 @@ test-off-chain:
     @just -f off-chain/Justfile test
 
 # Deploy the protocol to <network> (devnet or preprod); see off-chain/Justfile.
-deploy network *args:
+# Rebuilds the blueprint first, so the published script is the working tree's.
+deploy network *args: build-on-chain
     @just -f off-chain/Justfile deploy {{network}} {{args}}
 
 # --- Devnet (Yaci DevKit) ---

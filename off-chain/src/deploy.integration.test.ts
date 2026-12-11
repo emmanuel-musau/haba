@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -75,6 +75,10 @@ describe.runIf(indexerUrl !== "" && hasBundledBlueprint())("deploy on a Yaci dev
         .filter((a) => a.unit === "lovelace")
         .reduce((sum, a) => sum + BigInt(a.quantity), 0n);
     const before = await lovelace();
+    // As after a crash between a registration landing and the record saving it.
+    const unsaved = JSON.parse(readFileSync(file, "utf8"));
+    delete unsaved.streams[0].registered;
+    writeFileSync(file, JSON.stringify(unsaved));
     await retire(env, "devnet", { file });
     expect(await provider.fetchAddressUTxOs(settings!.address)).toHaveLength(0);
     expect(await provider.fetchAddressUTxOs(v1!.reference!.address)).toHaveLength(0);
