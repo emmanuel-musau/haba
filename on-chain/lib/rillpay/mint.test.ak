@@ -269,3 +269,48 @@ test close_burns() {
 test reject_close_minting() fail {
   close(Transaction { ..placeholder, mint: ids(1) }, own)
 }
+
+test attack_create_without_treasury_output() fail {
+  let d = stream(12_000_000_000)
+  run(Transaction { ..valid([d]), outputs: [box(0, d)] })
+}
+
+test attack_create_with_foreign_settings() fail {
+  let genuine = settings(fee_bps)
+  let forged = Input {
+    ..genuine,
+    output: Output {
+      ..genuine.output,
+      value: assets.from_lovelace(2_000_000)
+        |> assets.add(tusd, settings_name, 1),
+    },
+  }
+  run(
+    Transaction {
+      ..valid([stream(12_000_000_000)]),
+      reference_inputs: [forged],
+    },
+  )
+}
+
+test attack_create_box_holding_two_ids() fail {
+  let a = stream(12_000_000_000)
+  let b = stream(6_000_000_000)
+  let first = box(0, a)
+  let second = box(1, b)
+  tx(
+    [
+      Output {
+        ..first,
+        value: assets.add(first.value, own, stream_id(seed, 1), 1),
+      },
+      Output {
+        ..second,
+        value: assets.add(second.value, own, stream_id(seed, 1), -1),
+      },
+    ],
+    ids(2),
+    fee_output(tusd, "tUSD", 120_000_000),
+  )
+    |> run
+}
