@@ -7,31 +7,23 @@ import {
   guard,
   IFetcher,
   integer,
-  ISubmitter,
   list,
-  MeshWallet,
   message,
   mint,
-  NetworkInput,
   output,
   referenceInput,
   resolveDataHash,
   scriptAddress,
   serializeAddressObj,
   spend,
-  TxBuilder,
   UTxO,
 } from "@meshsdk/core";
 
-import {
-  type Credential,
-  encodePaymentStreamDatum,
-  feeConfigFromData,
-  mintRedeemerToData,
-  type PaymentStreamDatum,
-} from "./datum.js";
-import type { Deployment, PaymentStreamVersion } from "./deploy.js";
+import { type Credential, feeConfigFromData, mintRedeemerToData, type PaymentStreamDatum } from "./datum.js";
+import type { Deployment } from "./deploy.js";
 import { reserveRequired } from "./earned.js";
+import { escrowOutput, networkIdOf, type ScriptVersion, scriptOf, unitOf } from "./escrow.js";
+import { type Chain, send } from "./tx.js";
 
 type Ref = { txHash: string; outputIndex: number };
 
@@ -51,7 +43,7 @@ export type CreateOptions = {
   /** The asset every row streams (D14); ADA is the empty policy and name. */
   asset: { policy: string; name: string };
   settings: Pick<NonNullable<Deployment["settings"]>, "policyId" | "tokenName" | "address">;
-  version: Pick<PaymentStreamVersion, "scriptHash"> & { reference?: Ref };
+  version: Pick<ScriptVersion, "scriptHash" | "reference">;
 };
 
 /** Asset name of the `i`-th payment stream created by the transaction spending `seed` (D3). */
@@ -67,20 +59,21 @@ export const settingsUtxo = async (provider: IFetcher, settings: CreateOptions["
  * wallet's stake credential (D12), and pays the protocol fee to the treasury (D11). Returns the IDs in row order.
  */
 export async function createStreams(
-  { provider, network, wallet }: { provider: IFetcher & ISubmitter; network: NetworkInput; wallet: MeshWallet },
+  chain: Chain,
   rows: StreamRow[],
   { asset, settings, version }: CreateOptions,
 ): Promise<{ txHash: string; ids: string[] }> {
   if (rows.length === 0) throw new Error("No payment streams to create");
-  if (!version.reference) throw new Error(`Payment stream ${version.scriptHash} has no reference script`);
   const labels = rows.map((r) => r.label ?? "");
   const long = labels.find((l) => new TextEncoder().encode(l).length > 64);
   if (long !== undefined) throw new Error(`A label is at most 64 bytes: ${long}`);
 
+  const { provider, wallet } = chain;
+  const script = scriptOf([version], version.scriptHash);
   const refundTo = await wallet.getChangeAddress();
   const own = deserializeAddress(refundTo);
   const payer: Credential = { type: "key", hash: own.pubKeyHash };
-  const networkId = refundTo.startsWith("addr_test1") ? 0 : 1;
+  const networkId = networkIdOf(refundTo);
   const stake = own.stakeCredentialHash || own.stakeScriptCredentialHash;
   const escrowAddress = serializeAddressObj(
     scriptAddress(version.scriptHash, stake, !!own.stakeScriptCredentialHash),
@@ -95,8 +88,7 @@ export async function createStreams(
   if (!seed) throw new Error("The payer's wallet has no UTxOs");
   const ids = rows.map((_, i) => paymentStreamId(seed.input, i));
 
-  const isAda = asset.policy === "" && asset.name === "";
-  const unit = isAda ? "lovelace" : asset.policy + asset.name;
+  const { isAda, unit } = unitOf(asset);
   const escrows = rows.map((row, i) => {
     const datum: PaymentStreamDatum = {
       payer,
@@ -113,27 +105,18 @@ export async function createStreams(
       paid: 0n,
       kind: row.workMs === undefined ? { type: "continuous" } : { type: "clocked", workMs: row.workMs, clockedInAt: null },
     };
-    const lovelace = reserveRequired(datum) + (isAda ? row.total : 0n);
-    return output({
-      address: escrowAddress,
-      value: { lovelace, ...(!isAda && { [unit]: row.total }), [version.scriptHash + ids[i]]: 1n },
-      datum: { type: "inline", data: { type: "CBOR", content: encodePaymentStreamDatum(datum) } },
-    });
+    return escrowOutput(escrowAddress, version.scriptHash, ids[i]!, datum, reserveRequired(datum) + (isAda ? row.total : 0n));
   });
 
   const feeAmount = (rows.reduce((sum, r) => sum + r.total, 0n) * fee.feeBps) / 10_000n;
   const minCoin = getOutputMinLovelace({ address: fee.treasury, amount: [{ unit: "lovelace", quantity: "0" }] });
   const treasury = isAda ? { lovelace: feeAmount > minCoin ? feeAmount : minCoin } : { [unit]: feeAmount };
 
-  const built = await new TxBuilder({ network, provider }).build(
-    [
+  const txHash = await send(chain, [
       spend.pubKey({ utxo: seed }),
       referenceInput({ utxo: settingsNow }),
       mint.plutus({
-        script: {
-          reference: { txHash: version.reference.txHash, outputIndex: version.reference.outputIndex },
-          scriptHash: version.scriptHash,
-        },
+        script,
         policyId: version.scriptHash,
         redeemer: { data: { type: "JSON", content: mintRedeemerToData({ type: "Create", seed: seed.input }) } },
         assets: Object.fromEntries(ids.map((id) => [id, 1n])),
@@ -142,11 +125,6 @@ export async function createStreams(
       ...(feeAmount > 0n ? [output({ address: fee.treasury, value: treasury })] : []),
       guard.pubKey({ keyHash: payer.hash }),
       ...(labels.some((l) => l !== "") ? [message({ text: labels })] : []),
-    ],
-    { payer: wallet },
-  );
-  await built.sign();
-  await built.submit();
-  await built.awaitInclusion();
-  return { txHash: built.txHash, ids };
+  ]);
+  return { txHash, ids };
 }
