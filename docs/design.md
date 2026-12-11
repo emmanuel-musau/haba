@@ -95,7 +95,7 @@ Issues cite these by number.
   - The constants live in one module. Starting values: `MIN_RESERVE` 5 ADA, `MAX_OUTPUT_LOVELACE` 2 ADA; #18 measures and sets the final ones.
   - Example reserves: monthly over a year, 13 payouts, 32.3 ADA; per-second over 30 days, 5 payouts, 15.5 ADA; weekly or per-second over a year, 53 payouts, 116.3 ADA.
 - **D11 Protocol fee.**
-  - Taken once, on create, from the payer: `floor(total * fee_bps / 10000)` of the streamed asset, paid to the treasury.
+  - Taken once, on create, from the payer: `floor(total * fee_bps / 10000)` of the streamed asset, paid to the treasury. When that rounds to 0, no treasury output is required.
   - `fee_bps` ≤ 100 and the treasury address come from a ContractsLibrary settings UTxO read as a reference input (`current = FeeConfig { fee_bps, treasury }`).
   - Changes use the library's delayed apply (D24).
   - Payouts carry no fee, so the payee receives everything earned.
