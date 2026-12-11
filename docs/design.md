@@ -102,7 +102,7 @@ Issues cite these by number.
   - Changes use the library's delayed apply (D24).
   - Payouts carry no fee, so the payee receives everything earned.
 - **D12 Address.** A stream box address is the stream script payment credential plus any stake credential the payer chooses at create, usually their own, or none. The contract does not check the stake part at create, and continuing outputs keep the exact address.
-- **D13 Registration.** The stream script's stake credential is registered once at deploy. The publish handler allows that and nothing else.
+- **D13 Registration.** The stream script's stake credential is registered once at deploy. The publish handler allows that and nothing else. Registration uses the Conway certificate with a deposit (Mesh `registerStakeCertificate`), which needs the script witness; the legacy certificate without a deposit skips the script in Conway and is removed in Dijkstra.
 - **D14 One asset per create transaction.** A batch of streams shares one asset.
 
 - **D21 Unlocked pay is final.** No action lowers `withdrawable(t) - paid` or `earned(t) - paid` at the action's own time. A pause or a top-up changes only the future, and a cancel pays at least everything unlocked.
