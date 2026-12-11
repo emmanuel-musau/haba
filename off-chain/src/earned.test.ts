@@ -16,6 +16,14 @@ const schedule = (c: any) => ({
   pausedAt: c.paused_at === null ? null : BigInt(c.paused_at),
   pausedFor: BigInt(c.paused_for),
   paidPeriods: BigInt(c.paid_periods),
+  paid: 0n,
+  kind: c.kind
+    ? {
+        type: "clocked" as const,
+        workMs: BigInt(c.kind.work_ms),
+        clockedInAt: c.kind.clocked_in_at === null ? null : BigInt(c.kind.clocked_in_at),
+      }
+    : { type: "continuous" as const },
 });
 
 describe.runIf(bundledConstants !== null)("earned", () => {

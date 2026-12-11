@@ -27,9 +27,13 @@ export type PaymentStreamDatum = {
   pausedFor: bigint;
   paidPeriods: bigint;
   paid: bigint;
+  kind: Kind;
 };
 
-export type SpendRedeemer = "Pause" | "Resume" | "TopUp" | "Cancel" | "Payout";
+/** A continuous payment stream earns over its whole length; a clocked one only while its payee is clocked in (D29). */
+export type Kind = { type: "continuous" } | { type: "clocked"; workMs: bigint; clockedInAt: bigint | null };
+
+export type SpendRedeemer = "Pause" | "Resume" | "TopUp" | "Cancel" | "Payout" | "ClockIn" | "ClockOut";
 
 export type MintRedeemer =
   | { type: "Create"; seed: { txHash: string; outputIndex: number } }
@@ -38,7 +42,7 @@ export type MintRedeemer =
 /** The `current` value of the ContractsLibrary settings UTxO. */
 export type FeeConfig = { feeBps: bigint; treasury: string };
 
-const SPEND_REDEEMERS: SpendRedeemer[] = ["Pause", "Resume", "TopUp", "Cancel", "Payout"];
+const SPEND_REDEEMERS: SpendRedeemer[] = ["Pause", "Resume", "TopUp", "Cancel", "Payout", "ClockIn", "ClockOut"];
 
 type Json = any;
 const show = (json: Json) => JSON.stringify(json, (_, v) => (typeof v === "bigint" ? v.toString() : v));
@@ -92,6 +96,15 @@ const address = (bech32: string): PlutusData => {
 
 const fromAddress = (json: Json, networkId: number): string => serializeAddressObj(json, networkId);
 
+const kind = (k: Kind): PlutusData =>
+  k.type === "continuous" ? conStr(0, []) : conStr(1, [integer(k.workMs), option(k.clockedInAt, integer)]);
+
+function fromKind(json: Json): Kind {
+  if (index(json) === 0) return (constr(json, 0, 0), { type: "continuous" });
+  const f = constr(json, 1, 2);
+  return { type: "clocked", workMs: toInt(f[0]), clockedInAt: fromOption(f[1], toInt) };
+}
+
 export function paymentStreamDatumToData(d: PaymentStreamDatum): PlutusData {
   return conStr(0, [
     credential(d.payer),
@@ -106,11 +119,12 @@ export function paymentStreamDatumToData(d: PaymentStreamDatum): PlutusData {
     integer(d.pausedFor),
     integer(d.paidPeriods),
     integer(d.paid),
+    kind(d.kind),
   ]);
 }
 
 export function paymentStreamDatumFromData(json: Json, networkId: number): PaymentStreamDatum {
-  const f = constr(json, 0, 12);
+  const f = constr(json, 0, 13);
   const asset = constr(f[4], 0, 3);
   return {
     payer: fromCredential(f[0]),
@@ -125,6 +139,7 @@ export function paymentStreamDatumFromData(json: Json, networkId: number): Payme
     pausedFor: toInt(f[9]),
     paidPeriods: toInt(f[10]),
     paid: toInt(f[11]),
+    kind: fromKind(f[12]),
   };
 }
 

@@ -12,3 +12,6 @@ pub const agent_fee_lovelace = 100_000
 
 /// Shortest time between two payouts of one payment stream: one epoch on preprod and mainnet.
 pub const min_payout_interval_ms = 432_000_000
+
+/// Longest an open clocked session counts.
+pub const max_session_ms = 86_400_000

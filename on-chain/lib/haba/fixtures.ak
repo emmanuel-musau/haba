@@ -3,7 +3,7 @@ use cardano/assets.{AssetName}
 use cardano/transaction.{InlineDatum, Output}
 use contracts_library/vesting/types.{VestedAsset} as vesting_types
 use haba/earned.{reserve_required}
-use haba/types.{PaymentStreamDatum}
+use haba/types.{Clocked, Continuous, PaymentStreamDatum}
 
 pub const own = #"11111111111111111111111111111111111111111111111111111111"
 
@@ -37,6 +37,20 @@ pub fn payment_stream(total: Int) -> PaymentStreamDatum {
     paused_for: 0,
     paid_periods: 0,
     paid: 0,
+    kind: Continuous,
+  }
+}
+
+pub const hour = 3_600_000
+
+/// `total` units of `tusd` for 40 hours of work clocked in over 4 weeks from time 0, clocked out.
+pub fn clocked_payment_stream(total: Int) -> PaymentStreamDatum {
+  PaymentStreamDatum {
+    ..payment_stream(total),
+    end: 28 * 24 * hour,
+    pay_period: 1000,
+    paused_at: Some(0),
+    kind: Clocked { work_ms: 40 * hour, clocked_in_at: None },
   }
 }
 

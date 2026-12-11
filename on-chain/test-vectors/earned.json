@@ -144,6 +144,86 @@
       "payout_period": 6,
       "payout_due": true,
       "reserve_required": 17600000
+    },
+    {
+      "name": "400 for 40 hours of work in 28 days, clocked in at day 2 for 3 hours, day 6",
+      "total": 400000000,
+      "start": 0,
+      "end": 2419200000,
+      "pay_period": 1000,
+      "paused_at": 183600000,
+      "paused_for": 172800000,
+      "paid_periods": 0,
+      "kind": {
+        "work_ms": 144000000,
+        "clocked_in_at": null
+      },
+      "t": 518400000,
+      "earned": 30000000,
+      "vested": 30000000,
+      "payout_period": 1,
+      "payout_due": true,
+      "reserve_required": 17600000
+    },
+    {
+      "name": "400 for 40 hours of work, clocked in at day 2 and never clocked out, day 4",
+      "total": 400000000,
+      "start": 0,
+      "end": 2419200000,
+      "pay_period": 1000,
+      "paused_at": null,
+      "paused_for": 172800000,
+      "paid_periods": 0,
+      "kind": {
+        "work_ms": 144000000,
+        "clocked_in_at": 172800000
+      },
+      "t": 345600000,
+      "earned": 240000000,
+      "vested": 240000000,
+      "payout_period": 0,
+      "payout_due": false,
+      "reserve_required": 17600000
+    },
+    {
+      "name": "400 for 40 hours of work, never clocked in, window closed",
+      "total": 400000000,
+      "start": 0,
+      "end": 2419200000,
+      "pay_period": 1000,
+      "paused_at": 0,
+      "paused_for": 0,
+      "paid_periods": 0,
+      "kind": {
+        "work_ms": 144000000,
+        "clocked_in_at": null
+      },
+      "t": 2419200000,
+      "earned": 0,
+      "vested": 0,
+      "payout_period": 5,
+      "payout_due": true,
+      "reserve_required": 17600000
+    },
+    {
+      "name": "400 for 40 hours of work, never clocked in, day 6",
+      "total": 400000000,
+      "start": 0,
+      "end": 2419200000,
+      "pay_period": 1000,
+      "paused_at": 0,
+      "paused_for": 0,
+      "paid_periods": 0,
+      "kind": {
+        "work_ms": 144000000,
+        "clocked_in_at": null
+      },
+      "t": 518400000,
+      "earned": 0,
+      "vested": 0,
+      "payout_period": 1,
+      "payout_due": false,
+      "reserve_required": 17600000
     }
   ]
 }

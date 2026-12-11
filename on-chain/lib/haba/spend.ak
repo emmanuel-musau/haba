@@ -6,12 +6,13 @@ use cardano/transaction.{
   InlineDatum, Input, Output, OutputReference, Transaction, find_input,
 }
 use contracts_library/vesting/types.{VestedAsset} as vesting_types
-use haba/constants.{max_output_lovelace}
+use haba/constants.{max_output_lovelace, max_session_ms}
 use haba/context.{authorized, bounds}
-use haba/earned.{earned, vested}
+use haba/earned.{earned, session_end, vested}
 use haba/escrow.{continuing, holds, id_of, is_ada, tagged}
 use haba/types.{
-  Cancel, Pause, PaymentStreamDatum, Payout, Resume, SpendRedeemer, TopUp,
+  Cancel, ClockIn, ClockOut, Clocked, Continuous, Pause, PaymentStreamDatum,
+  Payout, Resume, SpendRedeemer, TopUp,
 }
 
 /// A payment stream escrow spent with `redeemer`.
@@ -29,19 +30,33 @@ pub fn validate(
       let (_, upper) = bounds(tx)
       and {
         payer_or_guardian(tx, datum),
-        datum.paused_at == None,
-        unchanged_escrow(
-          tx,
-          escrow,
-          own,
-          PaymentStreamDatum { ..datum, paused_at: Some(upper) },
-        ),
+        when datum.kind is {
+          Continuous -> and {
+              datum.paused_at == None,
+              unchanged_escrow(
+                tx,
+                escrow,
+                own,
+                PaymentStreamDatum { ..datum, paused_at: Some(upper) },
+              ),
+            }
+          Clocked { .. } -> clock_out(tx, escrow, own, datum, upper)
+        },
       }
     }
+    ClockOut -> {
+      let (lower, _) = bounds(tx)
+      and {
+        authorized(tx, datum.payee.payment_credential),
+        clock_out(tx, escrow, own, datum, lower),
+      }
+    }
+    ClockIn -> clock_in(tx, escrow, own, datum)
     Resume -> {
       let (lower, _) = bounds(tx)
       expect Some(paused_at) = datum.paused_at
       and {
+        datum.kind == Continuous,
         payer_or_guardian(tx, datum),
         lower >= paused_at,
         unchanged_escrow(
@@ -81,6 +96,64 @@ fn unchanged_escrow(
   output.value == escrow.value && output.datum == InlineDatum(datum)
 }
 
+/// Ends a clocked payment stream's open session at `t`, or where it stopped counting.
+fn clock_out(
+  tx: Transaction,
+  escrow: Output,
+  own: PolicyId,
+  datum: PaymentStreamDatum,
+  t: Int,
+) -> Bool {
+  expect Clocked { work_ms, clocked_in_at: Some(clocked_in_at) } = datum.kind
+  let new = PaymentStreamDatum {
+    ..datum,
+    paused_at: Some(session_end(datum, clocked_in_at, t)),
+    kind: Clocked { work_ms, clocked_in_at: None },
+  }
+  and {
+    datum.paused_at == None,
+    t >= clocked_in_at,
+    earned(new, t) >= datum.paid,
+    unchanged_escrow(tx, escrow, own, new),
+  }
+}
+
+/// Opens a session at the upper bound, after closing one past `max_session_ms`.
+fn clock_in(
+  tx: Transaction,
+  escrow: Output,
+  own: PolicyId,
+  datum: PaymentStreamDatum,
+) -> Bool {
+  let (lower, upper) = bounds(tx)
+  expect Clocked { work_ms, clocked_in_at } = datum.kind
+  let stopped = when (datum.paused_at, clocked_in_at) is {
+    (Some(paused_at), None) -> paused_at
+    (None, Some(clocked_in_at)) -> {
+      expect lower >= clocked_in_at + max_session_ms
+      session_end(datum, clocked_in_at, lower)
+    }
+    _ -> fail
+  }
+  and {
+    authorized(tx, datum.payee.payment_credential),
+    datum.start <= lower,
+    upper < datum.end,
+    upper >= stopped,
+    unchanged_escrow(
+      tx,
+      escrow,
+      own,
+      PaymentStreamDatum {
+        ..datum,
+        paused_at: None,
+        paused_for: datum.paused_for + upper - stopped,
+        kind: Clocked { work_ms, clocked_in_at: Some(upper) },
+      },
+    ),
+  }
+}
+
 fn top_up(
   tx: Transaction,
   escrow: Output,
@@ -96,6 +169,7 @@ fn top_up(
     earned(new, t) >= earned(datum, t) && vested(new, t) >= vested(datum, t)
   }
   and {
+    datum.kind == Continuous,
     authorized(tx, datum.payer),
     new == PaymentStreamDatum {
       ..datum,

@@ -4,7 +4,7 @@ use aiken/option
 use cardano/address.{VerificationKey, from_verification_key}
 use contracts_library/vesting/types.{VestedAsset} as vesting_types
 use haba/earned.{earned, vested}
-use haba/types.{PaymentStreamDatum}
+use haba/types.{Continuous, PaymentStreamDatum}
 
 const key = #"00000000000000000000000000000000000000000000000000000000"
 
@@ -42,6 +42,7 @@ fn scenario(
         paused_for: paused_for * unit,
         paid_periods: 0,
         paid: 0,
+        kind: Continuous,
       },
       t1 * unit,
       t2 * unit,
