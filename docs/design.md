@@ -95,11 +95,11 @@ Issues cite these by number.
   - The constants live in one module. Starting values: `MIN_RESERVE` 5 ADA, `MAX_OUTPUT_LOVELACE` 2 ADA; #18 measures and sets the final ones.
   - Example reserves: monthly over a year, 13 payouts, 32.3 ADA; per-second over 30 days, 5 payouts, 15.5 ADA; weekly or per-second over a year, 53 payouts, 116.3 ADA.
 - **D11 Protocol fee.**
-  - Taken once, on create, from the payer: `floor(total * fee_bps / 10000)` of the streamed asset, paid to the treasury.
+  - Taken once, on create, from the payer: `floor(total * fee_bps / 10000)` of the streamed asset, paid to the treasury. When that rounds to 0, no treasury output is required.
   - `fee_bps` ≤ 100 and the treasury address come from a ContractsLibrary settings UTxO read as a reference input (`current = FeeConfig { fee_bps, treasury }`).
   - Changes use the library's delayed apply (D24).
   - Payouts carry no fee, so the payee receives everything earned.
-- **D12 Address.** A stream box address is the stream script payment credential plus the payer's stake credential when given, otherwise none. Continuing outputs keep the exact address.
+- **D12 Address.** A stream box address is the stream script payment credential plus any stake credential the payer chooses at create, usually their own, or none. The contract does not check the stake part at create, and continuing outputs keep the exact address.
 - **D13 Registration.** The stream script's stake credential is registered once at deploy. The publish handler allows that and nothing else.
 - **D14 One asset per create transaction.** A batch of streams shares one asset.
 

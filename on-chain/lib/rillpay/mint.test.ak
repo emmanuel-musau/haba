@@ -1,0 +1,309 @@
+use aiken/collection/list
+use cardano/address.{Address, Script, VerificationKey, from_verification_key}
+use cardano/assets.{Assets}
+use cardano/transaction.{
+  DatumHash, InlineDatum, Input, NoDatum, Output, OutputReference, Transaction,
+  placeholder,
+}
+use contracts_library/settings/types.{SettingsDatum} as settings_types
+use contracts_library/vesting/types.{VestedAsset} as vesting_types
+use rillpay/earned.{reserve_required, stream_id}
+use rillpay/mint.{close, create}
+use rillpay/types.{FeeConfig, StreamDatum}
+
+const own = #"11111111111111111111111111111111111111111111111111111111"
+
+const settings_policy =
+  #"22222222222222222222222222222222222222222222222222222222"
+
+const settings_name = "settings"
+
+const key = #"33333333333333333333333333333333333333333333333333333333"
+
+const tusd = #"44444444444444444444444444444444444444444444444444444444"
+
+const month = 2_592_000_000
+
+const seed = OutputReference { transaction_id: #"55", output_index: 0 }
+
+const treasury =
+  from_verification_key(
+    #"66666666666666666666666666666666666666666666666666666666",
+  )
+
+const fee_bps = 50
+
+fn stream(total: Int) -> StreamDatum {
+  StreamDatum {
+    payer: VerificationKey(key),
+    refund_to: from_verification_key(key),
+    payee: from_verification_key(key),
+    guardian: None,
+    asset: VestedAsset { policy: tusd, name: "tUSD", total },
+    start: 0,
+    end: 12 * month,
+    step: month,
+    paused_at: None,
+    paused_for: 0,
+    paid_periods: 0,
+  }
+}
+
+fn ada_stream(total: Int) -> StreamDatum {
+  StreamDatum {
+    ..stream(total),
+    asset: VestedAsset { policy: "", name: "", total },
+  }
+}
+
+fn stream_address() -> Address {
+  Address { payment_credential: Script(own), stake_credential: None }
+}
+
+fn box(i: Int, d: StreamDatum) -> Output {
+  let VestedAsset { policy, name, total } = d.asset
+  Output {
+    address: stream_address(),
+    value: assets.from_lovelace(reserve_required(d))
+      |> assets.add(policy, name, total)
+      |> assets.add(own, stream_id(seed, i), 1),
+    datum: InlineDatum(d),
+    reference_script: None,
+  }
+}
+
+fn ids(n: Int) -> Assets {
+  list.foldl(
+    list.range(0, n - 1),
+    assets.zero,
+    fn(i, minted) { assets.add(minted, own, stream_id(seed, i), 1) },
+  )
+}
+
+fn settings(bps: Int) -> Input {
+  let current: Data = FeeConfig { fee_bps: bps, treasury }
+  Input {
+    output_reference: OutputReference { transaction_id: #"77", output_index: 0 },
+    output: Output {
+      address: from_verification_key(key),
+      value: assets.from_lovelace(2_000_000)
+        |> assets.add(settings_policy, settings_name, 1),
+      datum: InlineDatum(
+        SettingsDatum { current, next: None, next_apply: None },
+      ),
+      reference_script: None,
+    },
+  }
+}
+
+fn fee_output(policy: ByteArray, name: ByteArray, fee: Int) -> Output {
+  Output {
+    address: treasury,
+    value: assets.from_lovelace(2_000_000) |> assets.add(policy, name, fee),
+    datum: NoDatum,
+    reference_script: None,
+  }
+}
+
+fn tx(boxes: List<Output>, minted: Assets, fee: Output) -> Transaction {
+  Transaction {
+    ..placeholder,
+    inputs: [
+      Input {
+        output_reference: seed,
+        output: Output {
+          address: from_verification_key(key),
+          value: assets.from_lovelace(100_000_000),
+          datum: NoDatum,
+          reference_script: None,
+        },
+      },
+    ],
+    reference_inputs: [settings(fee_bps)],
+    outputs: list.concat(boxes, [fee]),
+    mint: minted,
+    extra_signatories: [key],
+  }
+}
+
+fn valid(datums: List<StreamDatum>) -> Transaction {
+  let total = list.foldl(datums, 0, fn(d, sum) { sum + d.asset.total })
+  expect [first, ..] = datums
+  tx(
+    list.indexed_map(datums, fn(i, d) { box(i, d) }),
+    ids(list.length(datums)),
+    fee_output(first.asset.policy, first.asset.name, total * fee_bps / 10_000),
+  )
+}
+
+fn run(t: Transaction) -> Bool {
+  create(t, own, seed, settings_policy, settings_name)
+}
+
+fn single(d: StreamDatum) -> Transaction {
+  tx([box(0, d)], ids(1), fee_output(tusd, "tUSD", 60_000_000))
+}
+
+test create_one() {
+  run(valid([stream(12_000_000_000)]))
+}
+
+test create_batch_of_three() {
+  run(valid([stream(12_000_000_000), stream(6_000_000_000), stream(1_000_000)]))
+}
+
+test create_ada_stream() {
+  run(valid([ada_stream(500_000_000)]))
+}
+
+test reject_seed_not_spent() fail {
+  run(Transaction { ..valid([stream(12_000_000_000)]), inputs: [] })
+}
+
+test reject_wrong_name() fail {
+  let b = box(0, stream(12_000_000_000))
+  let wrong = stream_id(seed, 1)
+  run(
+    tx(
+      [
+        Output {
+          ..b,
+          value: assets.from_lovelace(assets.lovelace_of(b.value))
+            |> assets.add(tusd, "tUSD", 12_000_000_000)
+            |> assets.add(own, wrong, 1),
+        },
+      ],
+      assets.from_asset(own, wrong, 1),
+      fee_output(tusd, "tUSD", 60_000_000),
+    ),
+  )
+}
+
+test reject_quantity_two() fail {
+  let b = box(0, stream(12_000_000_000))
+  run(
+    tx(
+      [Output { ..b, value: assets.add(b.value, own, stream_id(seed, 0), 1) }],
+      assets.add(ids(1), own, stream_id(seed, 0), 1),
+      fee_output(tusd, "tUSD", 60_000_000),
+    ),
+  )
+}
+
+test reject_token_outside_stream_address() fail {
+  let b = box(0, stream(12_000_000_000))
+  run(
+    tx(
+      [Output { ..b, address: from_verification_key(key) }],
+      ids(1),
+      fee_output(tusd, "tUSD", 60_000_000),
+    ),
+  )
+}
+
+test reject_payer_not_signed() fail {
+  run(Transaction { ..valid([stream(12_000_000_000)]), extra_signatories: [] })
+}
+
+test reject_reference_script() fail {
+  let b = box(0, stream(12_000_000_000))
+  run(
+    tx(
+      [Output { ..b, reference_script: Some(#"99") }],
+      ids(1),
+      fee_output(tusd, "tUSD", 60_000_000),
+    ),
+  )
+}
+
+test reject_datum_hash() fail {
+  let b = box(0, stream(12_000_000_000))
+  run(
+    tx(
+      [Output { ..b, datum: DatumHash(#"88") }],
+      ids(1),
+      fee_output(tusd, "tUSD", 60_000_000),
+    ),
+  )
+}
+
+test reject_paid_periods_not_zero() fail {
+  run(single(StreamDatum { ..stream(12_000_000_000), paid_periods: 1 }))
+}
+
+test reject_created_paused() fail {
+  run(single(StreamDatum { ..stream(12_000_000_000), paused_at: Some(0) }))
+}
+
+test reject_paused_for_above_zero() fail {
+  run(single(StreamDatum { ..stream(12_000_000_000), paused_for: 1 }))
+}
+
+test reject_reserve_one_below() fail {
+  let b = box(0, stream(12_000_000_000))
+  run(
+    tx(
+      [Output { ..b, value: assets.add(b.value, "", "", -1) }],
+      ids(1),
+      fee_output(tusd, "tUSD", 60_000_000),
+    ),
+  )
+}
+
+test reject_start_not_before_end() fail {
+  run(single(StreamDatum { ..stream(12_000_000_000), start: 12 * month }))
+}
+
+test reject_step_zero() fail {
+  run(single(StreamDatum { ..stream(12_000_000_000), step: 0 }))
+}
+
+test reject_step_above_length() fail {
+  run(single(StreamDatum { ..stream(12_000_000_000), step: 12 * month + 1 }))
+}
+
+test reject_extra_token() fail {
+  let b = box(0, stream(12_000_000_000))
+  run(
+    tx(
+      [Output { ..b, value: assets.add(b.value, tusd, "other", 1) }],
+      ids(1),
+      fee_output(tusd, "tUSD", 60_000_000),
+    ),
+  )
+}
+
+test reject_mixed_assets() fail {
+  run(valid([stream(12_000_000_000), ada_stream(500_000_000)]))
+}
+
+test reject_fee_short_by_one() fail {
+  run(
+    tx(
+      [box(0, stream(12_000_000_000))],
+      ids(1),
+      fee_output(tusd, "tUSD", 59_999_999),
+    ),
+  )
+}
+
+test reject_fee_bps_above_max() fail {
+  run(
+    Transaction {
+      ..tx(
+        [box(0, stream(12_000_000_000))],
+        ids(1),
+        fee_output(tusd, "tUSD", 12_000_000_000),
+      ),
+      reference_inputs: [settings(101)],
+    },
+  )
+}
+
+test close_burns() {
+  close(Transaction { ..placeholder, mint: assets.negate(ids(2)) }, own)
+}
+
+test reject_close_minting() fail {
+  close(Transaction { ..placeholder, mint: ids(1) }, own)
+}
