@@ -10,4 +10,5 @@ export * from "./blueprint.js";
 export * from "./create.js";
 export * from "./datum.js";
 export * from "./earned.js";
+export * from "./payout.js";
 export * from "./tusdcx.js";

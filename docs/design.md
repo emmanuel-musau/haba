@@ -81,7 +81,7 @@ Issues cite these by number.
   - Presets: every second (`pay_period = 1000`), weekly, every epoch, and monthly (`length / 12` for 12 periods).
   - Every epoch: `pay_period` is one epoch of the network (5 days on preprod and mainnet) and the payment stream starts at the first epoch boundary after now, so pay vests at each epoch boundary and is paid once per epoch. `epochSchedule` in `off-chain/src/earned.ts` gives `start`, `end` and `pay_period` from the network's slot clock.
   - Equal pay periods drift from calendar dates by up to about two days, and the UI says so.
-- **D7 Time.** The validity range is finite and at most 600,000 ms wide. Payout and Resume read the lower bound; Pause and Cancel read the upper bound. Each choice favours the payee. A payee's clock in and clock out favour the payer instead (D29).
+- **D7 Time.** The validity range is finite and at most 600,000 ms wide. Payout and Resume read the lower bound; Pause and Cancel read the upper bound. Each choice favours the payee. A payee's clock in and clock out favour the payer instead (D29). The off-chain builders use the full width by default. The devnet's stability window is 300 s (k = 100, f = 1), so the node can refuse an upper bound more than 300 s out and its tests use narrower ranges.
 - **D8 Roles** use `contracts_library/authorization.is_authorized`, so any role can be a key, a native multisig, a smart wallet or a DAO.
   - Pause, Resume: payer or guardian
   - Clock in, clock out: the payee's payment credential, clocked payment streams only (D29)
@@ -94,6 +94,7 @@ Issues cite these by number.
   - one payee output per payment stream, with an inline datum equal to the payment stream ID (stops double satisfaction)
   - the continuing output has the same address, datum and token, and the rest of the asset
   - when nothing is left: no continuing output, the token is burned and the reserve goes to `refund_to` in an output whose inline datum is the payment stream ID
+  - `payout` (`off-chain/src/payout.ts`) pays every due escrow it is given, one script version per transaction and at most `maxPerTx` escrows each; #18 sets the default
 - **D10 ADA reserve.**
   - Each escrow holds at least `reserve_required` lovelace beyond any streamed ADA: `MIN_RESERVE` plus `(MAX_OUTPUT_LOVELACE + AGENT_FEE_LOVELACE)` for each payout it can still make, `length / interval + 1 − paid_periods`. Every payout of the payment stream's life is funded at create, and what is left returns to `refund_to`.
   - In a payout, each escrow loses at most the lovelace in its own payee and refund outputs plus `AGENT_FEE_LOVELACE`. The difference is the agent fee (D22); beyond it, escrows never pay the network fee, and one escrow's reserve never covers another's.
