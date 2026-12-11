@@ -26,7 +26,7 @@ These invariants are what let the components compose. Preserve them in any chang
 rillpay/
 ├── Justfile                    # Top-level task orchestration (build/test/clean)
 ├── AGENTS.md / CLAUDE.md       # This guidance
-├── .env                        # Shared connection vars (the .env seam)
+├── .env.example                # Shared connection vars (the .env seam); copied to the gitignored .env
 ├── on-chain/                   # Aiken — validators / smart-contract logic (produces the blueprint)
 ├── off-chain/                  # MeshJS — transaction building & submission
 ├── devnet/                     # Yaci DevKit — local throwaway chain
