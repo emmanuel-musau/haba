@@ -48,6 +48,8 @@ just build-off-chain
 just test-off-chain
 ```
 
+The devnet and preprod stream tUSDCx, a test stablecoin with 6 decimals minted by `mintTusdcx` in `off-chain/src/tusdcx.ts`. It is Haba's own test token, not Circle's USDCx, and only the wallet that minted it can mint more under the same policy.
+
 ## Devnet: Yaci DevKit
 
 The `devnet/` directory runs a local throwaway chain via Yaci DevKit. `just test-integration` spins it up, runs an integration smoke test, and tears it down; `just -f devnet/Justfile dev` starts a persistent devnet that off-chain components connect to automatically (via `.env`).

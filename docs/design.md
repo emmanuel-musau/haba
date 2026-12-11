@@ -51,7 +51,7 @@ The contract reads time from the transaction's validity range (D7). The app runs
 |---|---|---|
 | `payment_stream` | Ours | `mint` (create, close), `spend` (pause, resume, clock in, clock out, top up, cancel, payout hand-off), `withdraw` (batched payout), `publish` (stake registration) |
 | Settings | ContractsLibrary, unchanged | Fee rate and treasury, read as a reference input |
-| tUSD | Native script | Test stablecoin, devnet and preprod only |
+| tUSDCx | Native script | Test stablecoin, devnet and preprod only |
 
 ## Decisions
 Issues cite these by number.
@@ -135,7 +135,7 @@ Issues cite these by number.
   - No Blockfrost: its preview network closes 15 Dec 2026, preprod 30 Dec 2026 and mainnet 31 Jan 2027.
 - **D16 No database and no server.** Reads come from Koios: `credential_utxos`, `address_utxos`, `asset_utxos`, `asset_txs`, `tx_info`, `tx_metadata`. A payment stream label is CIP-20 metadata on the create transaction.
 - **D17 One earned implementation off-chain** (`off-chain/src/earned.ts`), used by the payout agent and the app, checked against the Aiken test vectors. It reads the D10 constants from `blueprint/constants.json`, which the on-chain build writes from `constants.ak`.
-- **D18 Test stablecoin** tUSD: native-script policy, 6 decimals, devnet and preprod only.
+- **D18 Test stablecoin** tUSDCx: a native-script policy signed by the issuing wallet's key, 6 decimals, devnet and preprod only. It is Haba's own test token, not Circle's USDCx.
 - **D19 App:** React, Vite, TypeScript, Tailwind, Mesh CIP-30 wallet. Static build, started with `just frontend`.
 - **D25 Outcome before signing.** The app evaluates every transaction and shows each party's amount and the exact fee before the wallet asks for a signature.
 - **D26 Payouts are spread out.** The payout agent pays in batches over the 60 minutes after each vesting, sized from #18's measurements.

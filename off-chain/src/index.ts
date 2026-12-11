@@ -9,3 +9,4 @@
 export * from "./contract.js";
 export * from "./datum.js";
 export * from "./earned.js";
+export * from "./tusdcx.js";
