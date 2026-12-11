@@ -34,8 +34,8 @@ validator stream(settings_policy: PolicyId, settings_token_name: AssetName) {
     payout.validate(tx, own)
   }
 
-  publish(_redeemer: Data, certificate: Certificate, _tx: Transaction) {
-    publish.allows(certificate)
+  publish(_redeemer: Data, certificate: Certificate, tx: Transaction) {
+    publish.allows(certificate, tx, settings_policy, settings_token_name)
   }
 
   else(_) {

@@ -1,3 +1,5 @@
+import { type NetworkInput, networkConfig, slotToBeginUnixTime, unixTimeToEnclosingSlot } from "@meshsdk/core";
+
 import { bundledConstants } from "./blueprint.generated.js";
 import type { StreamDatum } from "./datum.js";
 
@@ -58,4 +60,16 @@ export function reserveRequired(d: Schedule): bigint {
     constant("min_reserve") +
     payouts * (constant("max_output_lovelace") + constant("tip_lovelace"))
   );
+}
+
+/** A schedule that unlocks once per epoch of `network` for `epochs` epochs, from the first epoch boundary after `now`. */
+export function epochSchedule(network: NetworkInput, now: bigint, epochs: bigint) {
+  if (epochs < 1n) throw new Error("An epoch stream runs for at least one epoch");
+  const clock = networkConfig(network).slotConfig;
+  const epochSlots = BigInt(clock.epochLength);
+  const slotsIn = BigInt(unixTimeToEnclosingSlot(Number(now), clock) - clock.zeroSlot);
+  const boundary = clock.zeroSlot + Number((slotsIn / epochSlots + 1n) * epochSlots);
+  const start = BigInt(slotToBeginUnixTime(boundary, clock));
+  const step = epochSlots * BigInt(clock.slotLength);
+  return { start, end: start + epochs * step, step };
 }
