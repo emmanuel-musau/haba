@@ -47,5 +47,5 @@ clean:
     just -f on-chain/Justfile clean
     just -f off-chain/Justfile clean
     just -f devnet/Justfile clean
-    rm -f blueprint/plutus.json
+    rm -f blueprint/plutus.json blueprint/constants.json
     @echo '{{BOLD + GREEN}}✓ Clean complete{{NORMAL}}'

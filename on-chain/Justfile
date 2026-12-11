@@ -4,6 +4,7 @@
 build:
     @aiken build
     @cp -f plutus.json ../blueprint/plutus.json
+    @node scripts/export-constants.mjs
 
 test:
     @aiken check --max-success 1000
@@ -11,4 +12,4 @@ test:
 
 clean:
     @rm -rf build/
-    @rm -f plutus.json
+    @rm -f plutus.json ../blueprint/constants.json

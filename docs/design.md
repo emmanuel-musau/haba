@@ -119,7 +119,7 @@ Issues cite these by number.
   - Preprod: Koios through Mesh `KoiosProvider` (`@meshsdk/core` 2.0.1, which ships `@meshsdk/provider` 1.9.2); a Koios token is optional.
   - No Blockfrost: its preview network closes 15 Dec 2026, preprod 30 Dec 2026 and mainnet 31 Jan 2027.
 - **D16 No database and no server.** Reads come from Koios: `credential_utxos`, `address_utxos`, `asset_utxos`, `asset_txs`, `tx_info`, `tx_metadata`. A stream label is CIP-20 metadata on the create transaction.
-- **D17 One earned implementation off-chain** (`off-chain/src/earned.ts`), used by the keeper and the app, checked against the Aiken test vectors.
+- **D17 One earned implementation off-chain** (`off-chain/src/earned.ts`), used by the keeper and the app, checked against the Aiken test vectors. It reads the D10 constants from `blueprint/constants.json`, which the on-chain build writes from `constants.ak`.
 - **D18 Test stablecoin** tUSD: native-script policy, 6 decimals, devnet and preprod only.
 - **D19 App:** React, Vite, TypeScript, Tailwind, Mesh CIP-30 wallet. Static build, started with `just frontend`.
 - **D25 Outcome before signing.** The app evaluates every transaction and shows each party's amount and the exact fee before the wallet asks for a signature.
