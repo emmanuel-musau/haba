@@ -30,10 +30,10 @@ import {
   UTxO,
 } from "@meshsdk/core";
 
-import { findValidator, LANGUAGE_VERSION } from "./contract.js";
+import { findValidator, LANGUAGE_VERSION } from "./blueprint.js";
 import { bundledBlueprint, bundledConstants } from "./blueprint.generated.js";
 import { feeConfigFromData, feeConfigToData } from "./datum.js";
-import { connect, GiftCardEnv, loadEnv, topupOnDevnet } from "./node.js";
+import { connect, Env, loadEnv, topupOnDevnet } from "./node.js";
 
 const NETWORKS = ["devnet", "preprod"] as const;
 export type Target = (typeof NETWORKS)[number];
@@ -186,7 +186,7 @@ function readSettings(utxo: UTxO, networkId: number) {
 }
 
 /** The chain connection for `network`, refusing an environment that points at another chain. */
-async function open(env: GiftCardEnv, network: Target) {
+async function open(env: Env, network: Target) {
   const kind = network === "devnet" ? "yaci" : "koios";
   if (env.provider.kind !== kind || (kind === "koios" && env.network !== network)) {
     throw new Error(
@@ -238,7 +238,7 @@ type Options = { file?: string };
  * step that is not on chain is sent again, and every change is appended to the history.
  */
 export async function deploy(
-  env: GiftCardEnv,
+  env: Env,
   network: Target,
   { file = deploymentPath(network) }: Options = {},
 ): Promise<{ deployment: Deployment; changed: boolean }> {
@@ -394,7 +394,7 @@ export async function deploy(
 }
 
 /** The deployment in `file` with its settings on chain, or an error when either is missing. */
-async function live(env: GiftCardEnv, network: Target, file: string) {
+async function live(env: Env, network: Target, file: string) {
   const chain = await open(env, network);
   const d = readDeployment(network, file);
   if (d?.format !== FORMAT || !d.settings) throw new Error(`No deployment in ${file}: run \`just deploy ${network}\``);
@@ -404,7 +404,7 @@ async function live(env: GiftCardEnv, network: Target, file: string) {
 }
 
 /** Records the settings datum now on chain in `file`, and the event that changed it in the history. */
-async function recordFee(env: GiftCardEnv, network: Target, file: string, event: string, tx: string) {
+async function recordFee(env: Env, network: Target, file: string, event: string, tx: string) {
   const { d, settings, fee } = await live(env, network, file);
   settings.fee = fee;
   write(file, d);
@@ -416,7 +416,7 @@ async function recordFee(env: GiftCardEnv, network: Target, file: string, event:
  * and never changes the fee of a payment stream already created.
  */
 export async function proposeFee(
-  env: GiftCardEnv,
+  env: Env,
   network: Target,
   change: { feeBps?: bigint; treasury?: string },
   { file = deploymentPath(network) }: Options = {},
@@ -447,7 +447,7 @@ export async function proposeFee(
 }
 
 /** Apply the pending fee change once its apply time has passed. */
-export async function applyFee(env: GiftCardEnv, network: Target, { file = deploymentPath(network) }: Options = {}) {
+export async function applyFee(env: Env, network: Target, { file = deploymentPath(network) }: Options = {}) {
   const { settings, utxo, datum, send, slotStartFrom } = await live(env, network, file);
   if (datum.nextApply === null) throw new Error("No fee change is pending");
   const validFrom = slotStartFrom(Math.max(datum.nextApply, Date.now() - 1000));
@@ -472,7 +472,7 @@ export async function applyFee(env: GiftCardEnv, network: Target, { file = deplo
  * `file` is deleted. New payment streams can no longer be created, and payouts of payment streams still open
  * stop until the credentials are registered again.
  */
-export async function retire(env: GiftCardEnv, network: Target, { file = deploymentPath(network) }: Options = {}) {
+export async function retire(env: Env, network: Target, { file = deploymentPath(network) }: Options = {}) {
   const { send, settingsUtxo, unspent, registered } = await open(env, network);
   const d = readDeployment(network, file);
   if (d?.format !== FORMAT || !d.settings) throw new Error(`No deployment in ${file}`);
@@ -517,7 +517,7 @@ export async function retire(env: GiftCardEnv, network: Target, { file = deploym
 }
 
 /** What `file` records, next to what the chain holds now. */
-export async function status(env: GiftCardEnv, network: Target, { file = deploymentPath(network) }: Options = {}) {
+export async function status(env: Env, network: Target, { file = deploymentPath(network) }: Options = {}) {
   const { settingsUtxo, unspent, registered } = await open(env, network);
   const d = readDeployment(network, file);
   const history = readHistory(file).map(({ at, event }) => `${at} ${event}`);

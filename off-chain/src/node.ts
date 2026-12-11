@@ -10,11 +10,9 @@ import {
   YaciProvider,
 } from "@meshsdk/core";
 
-import { GiftCardContract } from "./contract.js";
-
 // Node-only helpers: reading configuration from the environment and wiring up a
 // provider + wallet. Importing this in a browser bundle would pull in `node:fs`
-// (via dotenv); frontends import the package root ("." → ./contract), which
+// (via dotenv); frontends import the package root ("." → ./index), which
 // already carries the bundled blueprint, and build their own BrowserWallet.
 
 const NETWORK_IDS = { preview: 0, preprod: 0, mainnet: 1 } as const;
@@ -37,7 +35,7 @@ export type ProviderConfig =
   | { kind: "yaci"; url: string; adminUrl?: string }
   | { kind: "koios"; network: Network; token?: string };
 
-export type GiftCardEnv = {
+export type Env = {
   network: Network;
   networkId: 0 | 1;
   provider: ProviderConfig;
@@ -47,7 +45,7 @@ export type GiftCardEnv = {
 };
 
 export type EnvResult =
-  | { ok: true; env: GiftCardEnv }
+  | { ok: true; env: Env }
   | { ok: false; missing: string[] };
 
 /**
@@ -161,7 +159,7 @@ export function createProvider(config: ProviderConfig): ChainProvider {
  * the latest block's time and slot.
  */
 export async function resolveNetwork(
-  env: GiftCardEnv,
+  env: Env,
   provider: ChainProvider,
 ): Promise<NetworkInput> {
   if (env.provider.kind !== "yaci") return env.network;
@@ -196,7 +194,7 @@ export async function resolveNetwork(
  * A provider for the environment, a mnemonic-backed MeshWallet that shares it,
  * and the network to build for. The wallet is initialized and ready to use.
  */
-export async function connect(env: GiftCardEnv): Promise<{
+export async function connect(env: Env): Promise<{
   provider: ChainProvider;
   wallet: MeshWallet;
   network: NetworkInput;
@@ -214,24 +212,6 @@ export async function connect(env: GiftCardEnv): Promise<{
   });
   await wallet.init();
   return { provider, wallet, network: await resolveNetwork(env, provider) };
-}
-
-/**
- * Wire up a provider (Yaci devnet or Koios, per the environment), a
- * mnemonic-backed MeshWallet, and a GiftCardContract. The contract uses the
- * blueprint bundled at build time. Backend convenience; a frontend passes its
- * CIP-30 wallet API and constructs GiftCardContract directly.
- */
-export async function createGiftCardContractFromEnv(options: {
-  env: GiftCardEnv;
-}): Promise<{
-  contract: GiftCardContract;
-  wallet: MeshWallet;
-  provider: ChainProvider;
-}> {
-  const { provider, wallet, network } = await connect(options.env);
-  const contract = new GiftCardContract({ provider, network, wallet });
-  return { contract, wallet, provider };
 }
 
 /**
