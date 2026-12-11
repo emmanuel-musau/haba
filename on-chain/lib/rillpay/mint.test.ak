@@ -1,5 +1,5 @@
 use aiken/collection/list
-use cardano/address.{Address, Script, VerificationKey, from_verification_key}
+use cardano/address.{from_verification_key}
 use cardano/assets.{Assets}
 use cardano/transaction.{
   DatumHash, InlineDatum, Input, NoDatum, Output, OutputReference, Transaction,
@@ -7,22 +7,15 @@ use cardano/transaction.{
 }
 use contracts_library/settings/types.{SettingsDatum} as settings_types
 use contracts_library/vesting/types.{VestedAsset} as vesting_types
-use rillpay/earned.{reserve_required, stream_id}
+use rillpay/earned.{stream_id}
+use rillpay/fixtures.{ada_stream, month, own, payer_key, stream, tusd}
 use rillpay/mint.{close, create}
 use rillpay/types.{FeeConfig, StreamDatum}
-
-const own = #"11111111111111111111111111111111111111111111111111111111"
 
 const settings_policy =
   #"22222222222222222222222222222222222222222222222222222222"
 
 const settings_name = "settings"
-
-const key = #"33333333333333333333333333333333333333333333333333333333"
-
-const tusd = #"44444444444444444444444444444444444444444444444444444444"
-
-const month = 2_592_000_000
 
 const seed = OutputReference { transaction_id: #"55", output_index: 0 }
 
@@ -33,43 +26,8 @@ const treasury =
 
 const fee_bps = 50
 
-fn stream(total: Int) -> StreamDatum {
-  StreamDatum {
-    payer: VerificationKey(key),
-    refund_to: from_verification_key(key),
-    payee: from_verification_key(key),
-    guardian: None,
-    asset: VestedAsset { policy: tusd, name: "tUSD", total },
-    start: 0,
-    end: 12 * month,
-    step: month,
-    paused_at: None,
-    paused_for: 0,
-    paid_periods: 0,
-  }
-}
-
-fn ada_stream(total: Int) -> StreamDatum {
-  StreamDatum {
-    ..stream(total),
-    asset: VestedAsset { policy: "", name: "", total },
-  }
-}
-
-fn stream_address() -> Address {
-  Address { payment_credential: Script(own), stake_credential: None }
-}
-
 fn box(i: Int, d: StreamDatum) -> Output {
-  let VestedAsset { policy, name, total } = d.asset
-  Output {
-    address: stream_address(),
-    value: assets.from_lovelace(reserve_required(d))
-      |> assets.add(policy, name, total)
-      |> assets.add(own, stream_id(seed, i), 1),
-    datum: InlineDatum(d),
-    reference_script: None,
-  }
+  fixtures.box(stream_id(seed, i), d)
 }
 
 fn ids(n: Int) -> Assets {
@@ -85,7 +43,7 @@ fn settings(bps: Int) -> Input {
   Input {
     output_reference: OutputReference { transaction_id: #"77", output_index: 0 },
     output: Output {
-      address: from_verification_key(key),
+      address: from_verification_key(payer_key),
       value: assets.from_lovelace(2_000_000)
         |> assets.add(settings_policy, settings_name, 1),
       datum: InlineDatum(
@@ -112,7 +70,7 @@ fn tx(boxes: List<Output>, minted: Assets, fee: Output) -> Transaction {
       Input {
         output_reference: seed,
         output: Output {
-          address: from_verification_key(key),
+          address: from_verification_key(payer_key),
           value: assets.from_lovelace(100_000_000),
           datum: NoDatum,
           reference_script: None,
@@ -122,7 +80,7 @@ fn tx(boxes: List<Output>, minted: Assets, fee: Output) -> Transaction {
     reference_inputs: [settings(fee_bps)],
     outputs: list.concat(boxes, [fee]),
     mint: minted,
-    extra_signatories: [key],
+    extra_signatories: [payer_key],
   }
 }
 
@@ -194,7 +152,7 @@ test reject_token_outside_stream_address() fail {
   let b = box(0, stream(12_000_000_000))
   run(
     tx(
-      [Output { ..b, address: from_verification_key(key) }],
+      [Output { ..b, address: from_verification_key(payer_key) }],
       ids(1),
       fee_output(tusd, "tUSD", 60_000_000),
     ),
@@ -229,6 +187,10 @@ test reject_datum_hash() fail {
 
 test reject_paid_periods_not_zero() fail {
   run(single(StreamDatum { ..stream(12_000_000_000), paid_periods: 1 }))
+}
+
+test reject_paid_not_zero() fail {
+  run(single(StreamDatum { ..stream(12_000_000_000), paid: 1 }))
 }
 
 test reject_created_paused() fail {

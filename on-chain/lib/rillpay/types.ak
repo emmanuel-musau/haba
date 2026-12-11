@@ -16,6 +16,7 @@ pub type StreamDatum {
   paused_at: Option<Int>,
   paused_for: Int,
   paid_periods: Int,
+  paid: Int,
 }
 
 pub type SpendRedeemer {

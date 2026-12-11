@@ -24,7 +24,7 @@ Any role that authorises (payer, guardian, payee) is a `Credential`: a key, a na
 | Create | Payer | Locks funds and reserve in one box per stream, mints each stream ID, pays the protocol fee |
 | Payout | Anyone | Pays each stream's unlocked pay to its payee, optionally a tip to the submitter; the last payout burns the ID and returns the reserve |
 | Pause | Payer or guardian | Stops earning from the pause time |
-| Resume | Payer or guardian | Restarts earning; the end moves later by the pause length |
+| Resume | Payer or guardian | Restarts earning; the end moves later by the paused time after the stream started |
 | Top up | Payer | Adds funds and extends the end |
 | Cancel | Payer, guardian or payee | Pays everything earned to the second to the payee, returns the rest and the reserve to the payer, burns the ID |
 | Deploy | Operator, once per network | Launches settings, publishes the reference script, registers the stream stake credential |
@@ -67,8 +67,9 @@ Issues cite these by number.
   - `start: Int`, `end: Int`, `step: Int` (POSIX ms)
   - `paused_at: Option<Int>`, `paused_for: Int` (ms)
   - `paid_periods: Int` (payout periods already paid)
+  - `paid: Int` (amount of the asset paid out so far)
   
-  Only `asset.total`, `end`, `paused_at`, `paused_for` and `paid_periods` ever change.
+  Only `asset.total`, `end`, `paused_at`, `paused_for`, `paid_periods` and `paid` ever change. A box always holds `total − paid` of the asset, so for ADA streams the reserve is the lovelace beyond that.
 - **D5 Earned and withdrawable.** `length = end - start`. `active(t) = min(t, paused_at ? t) - start - paused_for`, clamped to `[0, length]`.
   - `earned(t)`: `total` when `active >= length`, otherwise `vested_quantity(total, 0, length, active)` (ContractsLibrary `vesting/linear`, floors). It rises every second.
   - `withdrawable(t)`: the same with `active - active % step` in place of `active`, so it rises once per step.
@@ -83,8 +84,8 @@ Issues cite these by number.
   - Cancel: payer, guardian, or the payee's payment credential
 - **D9 Payout.** Anyone may submit. The spend handler only checks that the stream script's withdrawal is in the transaction. The withdraw handler validates every stream input spent with `Payout`:
   - the payout is due: `payout_period(lower) > paid_periods`, or everything has unlocked. `payout_period` counts whole payout intervals of active time, where the interval is `max(step, 1 week)`
-  - amount = withdrawable − paid, where paid = `total` − asset left in the box, so one payout pays everything unlocked
-  - the continuing datum sets `paid_periods = payout_period(lower)`
+  - amount = withdrawable − `paid`, so one payout pays everything unlocked
+  - the continuing datum sets `paid_periods = payout_period(lower)` and adds the amount to `paid`
   - one payee output per stream, with an inline datum equal to the stream ID (stops double satisfaction)
   - the continuing output has the same address, datum and token, and the rest of the asset
   - when nothing is left: no continuing output, the token is burned and the reserve goes to `refund_to`
@@ -92,6 +93,7 @@ Issues cite these by number.
   - Each box holds at least `reserve_required` lovelace beyond any streamed ADA: `MIN_RESERVE` plus `(MAX_OUTPUT_LOVELACE + TIP_LOVELACE)` for each payout it can still make, `length / interval + 1 − paid_periods`. Every payout of the stream's life is funded at create, and what is left returns to `refund_to`.
   - In a transaction, lovelace leaving stream boxes ≤ lovelace in the payee, refund and tip outputs. Boxes never pay the network fee: the submitter does, and the tip repays a payout's submitter.
   - Each payee output holds at most `MAX_OUTPUT_LOVELACE` beyond the pay itself, so the cap limits the ADA carried with a token payout, and an ADA stream can still pay any amount.
+  - Cancel follows the same rules: the payee output and the refund output both carry the stream ID as their inline datum, the payee output holds at most `MAX_OUTPUT_LOVELACE` beyond any ADA pay, and the two outputs together hold at least the box's lovelace.
   - The constants live in one module. Starting values: `MIN_RESERVE` 5 ADA, `MAX_OUTPUT_LOVELACE` 2 ADA; #18 measures and sets the final ones.
   - Example reserves: monthly over a year, 13 payouts, 32.3 ADA; per-second over 30 days, 5 payouts, 15.5 ADA; weekly or per-second over a year, 53 payouts, 116.3 ADA.
 - **D11 Protocol fee.**

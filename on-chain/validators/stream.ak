@@ -3,7 +3,8 @@ use cardano/assets.{AssetName, PolicyId}
 use cardano/certificate.{Certificate}
 use cardano/transaction.{OutputReference, Transaction}
 use rillpay/mint
-use rillpay/types.{Close, Create, MintRedeemer}
+use rillpay/spend
+use rillpay/types.{Close, Create, MintRedeemer, SpendRedeemer, StreamDatum}
 
 /// Payment streams: one script hash for stream addresses, the stream ID policy
 /// and the stake credential that validates batched payouts.
@@ -17,12 +18,13 @@ validator stream(settings_policy: PolicyId, settings_token_name: AssetName) {
   }
 
   spend(
-    _datum: Option<Data>,
-    _redeemer: Data,
-    _own_ref: OutputReference,
-    _tx: Transaction,
+    datum: Option<StreamDatum>,
+    redeemer: SpendRedeemer,
+    own_ref: OutputReference,
+    tx: Transaction,
   ) {
-    fail @"spend: not implemented"
+    expect Some(datum) = datum
+    spend.validate(tx, own_ref, datum, redeemer)
   }
 
   withdraw(_redeemer: Data, _account: Credential, _tx: Transaction) {
