@@ -7,6 +7,7 @@
 // environment variables) live behind the "haba-off-chain/node"
 // subpath so they never reach a browser bundle.
 export * from "./blueprint.js";
+export * from "./create.js";
 export * from "./datum.js";
 export * from "./earned.js";
 export * from "./tusdcx.js";

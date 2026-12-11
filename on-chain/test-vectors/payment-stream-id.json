@@ -1,0 +1,7 @@
+{
+  "cases": [
+    { "seed": { "tx_hash": "abababababababababababababababababababababababababababababababab", "output_index": 3 }, "i": 0, "id": "59cc2f5256c08710c3d01d6f14cacab87896152b23aa43dd8854bc5687d577ec" },
+    { "seed": { "tx_hash": "abababababababababababababababababababababababababababababababab", "output_index": 3 }, "i": 1, "id": "6dfed71165d538d2c4735c76c6968fcce690c68565022a49b9b725885c2ef9d4" },
+    { "seed": { "tx_hash": "abababababababababababababababababababababababababababababababab", "output_index": 3 }, "i": 9, "id": "439c64a119cba09cf7ac63e8633e6c9796fc46fe276b913460c977e279cac8f4" }
+  ]
+}
