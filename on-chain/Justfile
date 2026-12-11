@@ -6,7 +6,7 @@ build:
     @cp -f plutus.json ../blueprint/plutus.json
 
 test:
-    @aiken check
+    @aiken check --max-success 1000
     @node scripts/check-vectors.mjs
 
 clean:

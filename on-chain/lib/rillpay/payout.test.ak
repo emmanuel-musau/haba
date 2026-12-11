@@ -1,17 +1,22 @@
 use aiken/collection/list
+use aiken/fuzz
 use aiken/interval
+use aiken/math
 use aiken/primitive/bytearray
-use cardano/address.{Address, Script, from_verification_key}
+use cardano/address.{Address, Inline, Script, from_verification_key}
 use cardano/assets.{AssetName}
 use cardano/transaction.{
   InlineDatum, Input, NoDatum, Output, OutputReference, Spend, Transaction,
   placeholder,
 }
 use contracts_library/vesting/types.{VestedAsset} as vesting_types
-use rillpay/earned.{earned, payout_period, reserve_required, withdrawable}
+use rillpay/earned.{
+  earned, payout_due, payout_period, reserve_required, withdrawable,
+}
 use rillpay/fixtures.{ada_stream, box, month, own, stream, stream_address}
 use rillpay/payout.{validate}
-use rillpay/types.{Payout, StreamDatum}
+use rillpay/spend
+use rillpay/types.{Pause, Payout, Resume, SpendRedeemer, StreamDatum}
 
 const day = 86_400_000
 
@@ -433,4 +438,182 @@ test reject_one_stream_paying_from_anothers_reserve() fail {
     at,
   )
     |> run
+}
+
+test attack_payout_open_upper_bound() fail {
+  run(
+    Transaction { ..valid([active()], t, 0), validity_range: interval.after(t) },
+  )
+}
+
+test attack_payout_sending_token_to_attacker() fail {
+  let output = continuing(0, active(), t, payee_lovelace)
+  run(
+    with_continuing(Output { ..output, address: from_verification_key(#"02") }),
+  )
+}
+
+test attack_payout_swapping_stake() fail {
+  let output = continuing(0, active(), t, payee_lovelace)
+  run(
+    with_continuing(
+      Output {
+        ..output,
+        address: Address {
+          ..output.address,
+          stake_credential: Some(Inline(Script(#"02"))),
+        },
+      },
+    ),
+  )
+}
+
+/// A stream's box over its life: `open` turns false after the final payout.
+type Life {
+  datum: StreamDatum,
+  lovelace: Int,
+  now: Int,
+  open: Bool,
+}
+
+fn live_box(life: Life) -> Output {
+  let d = life.datum
+  Output {
+    address: stream_address(),
+    value: assets.from_lovelace(life.lovelace)
+      |> assets.add(d.asset.policy, d.asset.name, d.asset.total - d.paid)
+      |> assets.add(own, id(0), 1),
+    datum: InlineDatum(d),
+    reference_script: None,
+  }
+}
+
+fn act(life: Life, redeemer: SpendRedeemer, next: StreamDatum, at: Int) -> Life {
+  let after = Life { ..life, datum: next, now: at }
+  let tx = Transaction {
+    ..placeholder,
+    inputs: [Input { output_reference: ref(0), output: live_box(life) }],
+    outputs: [live_box(after)],
+    validity_range: interval.between(at, at + 600_000),
+    extra_signatories: [fixtures.payer_key],
+  }
+  expect spend.validate(tx, ref(0), life.datum, redeemer)
+  after
+}
+
+fn pay_out(life: Life, at: Int) -> Life {
+  let d = life.datum
+  let pay = amount(d, at)
+  if !payout_due(d, at) || pay <= 0 {
+    Life { ..life, now: at }
+  } else {
+    let payee = payee_output(0, d, pay, payee_lovelace)
+    if d.paid + pay == d.asset.total {
+      let refund = Output {
+        address: d.refund_to,
+        value: assets.from_lovelace(life.lovelace - payee_lovelace),
+        datum: InlineDatum(id(0)),
+        reference_script: None,
+      }
+      let tx = Transaction {
+        ..payout_tx([d], [payee, refund], at),
+        inputs: [Input { output_reference: ref(0), output: live_box(life) }],
+        mint: assets.from_asset(own, id(0), -1),
+      }
+      expect run(tx)
+      Life { datum: next(d, at), lovelace: 0, now: at, open: False }
+    } else {
+      let after = Life {
+        ..life,
+        datum: next(d, at),
+        lovelace: life.lovelace - payee_lovelace,
+        now: at,
+      }
+      let tx = Transaction {
+        ..payout_tx([d], [payee, live_box(after)], at),
+        inputs: [Input { output_reference: ref(0), output: live_box(life) }],
+      }
+      expect run(tx)
+      after
+    }
+  }
+}
+
+fn resume_at(life: Life, at: Int) -> Life {
+  let d = life.datum
+  expect Some(paused_at) = d.paused_at
+  let added = math.max(0, at - math.max(paused_at, d.start + d.paused_for))
+  act(
+    life,
+    Resume,
+    StreamDatum { ..d, paused_at: None, paused_for: d.paused_for + added },
+    at,
+  )
+}
+
+fn step(life: Life, action: (Int, Int)) -> Life {
+  let (kind, gap) = action
+  let at = life.now + gap * day
+  if !life.open {
+    life
+  } else if kind == 0 {
+    when life.datum.paused_at is {
+      None ->
+        act(
+          life,
+          Pause,
+          StreamDatum { ..life.datum, paused_at: Some(at + 600_000) },
+          at,
+        )
+      Some(_) -> life
+    }
+  } else if kind == 1 {
+    when life.datum.paused_at is {
+      Some(_) -> resume_at(life, at)
+      None -> life
+    }
+  } else {
+    pay_out(life, at)
+  }
+}
+
+/// Any sequence of pause, resume and payout that the handlers accept never pays
+/// more than `total`, and a payout after `end + paused_for` pays exactly `total`.
+test prop_paid_reaches_total(
+  actions via fuzz.list_between(
+    fuzz.both(fuzz.int_between(0, 2), fuzz.int_between(1, 60)),
+    0,
+    12,
+  ),
+) {
+  let d = active()
+  let start = Life {
+    datum: d,
+    lovelace: reserve_required(d),
+    now: 0,
+    open: True,
+  }
+  let lived = list.foldl(
+    actions,
+    start,
+    fn(action, life) {
+      let after = step(life, action)
+      expect after.datum.paid <= after.datum.asset.total
+      after
+    },
+  )
+  let running = if lived.open && lived.datum.paused_at != None {
+    resume_at(lived, lived.now + day)
+  } else {
+    lived
+  }
+  let finished = if running.open {
+    pay_out(
+      running,
+      math.max(running.now + day, running.datum.end + running.datum.paused_for),
+    )
+  } else {
+    running
+  }
+  !finished.open && finished.datum.paid == finished.datum.asset.total
 }

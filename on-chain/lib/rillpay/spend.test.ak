@@ -1,3 +1,4 @@
+use aiken/collection/list
 use aiken/interval
 use cardano/address.{
   Address, Inline, Script, VerificationKey, from_verification_key,
@@ -426,4 +427,115 @@ test payout_with_withdrawal() {
 
 test reject_payout_without_withdrawal() fail {
   run(tx(active(), [], []), active(), Payout)
+}
+
+const other_id = #"abce"
+
+const other_ref = OutputReference { transaction_id: #"99", output_index: 1 }
+
+fn without_token(output: Output) -> Output {
+  Output { ..output, value: assets.add(output.value, own, id, -1) }
+}
+
+test attack_pause_box_without_token() fail {
+  let d = active()
+  let ok = pause_tx(d, [payer_key])
+  expect [input] = ok.inputs
+  expect [output] = ok.outputs
+  run(
+    Transaction {
+      ..ok,
+      inputs: [Input { ..input, output: without_token(input.output) }],
+      outputs: [without_token(output)],
+    },
+    d,
+    Pause,
+  )
+}
+
+test attack_pause_box_with_foreign_token() fail {
+  let d = active()
+  let foreign = fn(output: Output) {
+    Output {
+      ..without_token(output),
+      value: assets.add(without_token(output).value, tusd, id, 1),
+    }
+  }
+  let ok = pause_tx(d, [payer_key])
+  expect [input] = ok.inputs
+  expect [output] = ok.outputs
+  run(
+    Transaction {
+      ..ok,
+      inputs: [Input { ..input, output: foreign(input.output) }],
+      outputs: [foreign(output)],
+    },
+    d,
+    Pause,
+  )
+}
+
+test attack_pause_sending_token_to_attacker() fail {
+  let d = active()
+  let output = continuing(d, paused(d))
+  run(
+    tx(
+      d,
+      [Output { ..output, address: from_verification_key(guardian_key) }],
+      [payer_key],
+    ),
+    d,
+    Pause,
+  )
+}
+
+test attack_resume_changing_payee() fail {
+  let d = StreamDatum { ..active(), paused_at: Some(30 * day) }
+  let new = StreamDatum {
+    ..d,
+    paused_at: None,
+    paused_for: t - 30 * day,
+    payee: from_verification_key(guardian_key),
+  }
+  run(tx(d, [continuing(d, new)], [payer_key]), d, Resume)
+}
+
+test attack_pause_with_another_streams_guardian() fail {
+  let a = active()
+  let b = StreamDatum {
+    ..active(),
+    guardian: Some(VerificationKey(guardian_key)),
+  }
+  let b_box = Output { ..box(other_id, b), datum: InlineDatum(paused(b)) }
+  let ok = pause_tx(a, [guardian_key])
+  run(
+    Transaction {
+      ..ok,
+      inputs: list.concat(
+        ok.inputs,
+        [Input { output_reference: other_ref, output: box(other_id, b) }],
+      ),
+      outputs: list.concat(ok.outputs, [b_box]),
+    },
+    a,
+    Pause,
+  )
+}
+
+test attack_cancel_two_streams_with_one_set_of_outputs() fail {
+  let d = active()
+  let ok = cancel_tx(d, owed(d), [payer_key])
+  validate(
+    Transaction {
+      ..ok,
+      inputs: list.concat(
+        ok.inputs,
+        [Input { output_reference: other_ref, output: box(other_id, d) }],
+      ),
+      mint: assets.add(ok.mint, own, other_id, -1),
+    },
+    other_ref,
+    d,
+    Cancel,
+  )
 }
