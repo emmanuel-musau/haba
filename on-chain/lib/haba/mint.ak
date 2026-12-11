@@ -9,7 +9,7 @@ use haba/constants.{max_fee_bps}
 use haba/context.{authorized}
 use haba/earned.{datum_well_formed, payment_stream_id}
 use haba/escrow.{holds}
-use haba/types.{FeeConfig, PaymentStreamDatum}
+use haba/types.{Clocked, Continuous, FeeConfig, PaymentStreamDatum}
 
 /// A create: one funded, well-formed escrow per minted payment stream ID, one asset, and the protocol fee.
 pub fn create(
@@ -90,7 +90,11 @@ fn new_payment_stream(
       address.payment_credential == Script(own_policy),
       datum_well_formed(datum),
       authorized(tx, datum.payer),
-      datum.paused_at == None,
+      when datum.kind is {
+        Continuous -> datum.paused_at == None
+        Clocked { clocked_in_at, .. } ->
+          datum.paused_at == Some(datum.start) && clocked_in_at == None
+      },
       datum.paused_for == 0,
       datum.paid_periods == 0,
       datum.paid == 0,

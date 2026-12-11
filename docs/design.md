@@ -49,7 +49,7 @@ The contract reads time from the transaction's validity range (D7). The app runs
 ### Scripts
 | Script | Source | Purpose |
 |---|---|---|
-| `payment_stream` | Ours | `mint` (create, close), `spend` (pause, resume, top up, cancel, payout hand-off), `withdraw` (batched payout), `publish` (stake registration) |
+| `payment_stream` | Ours | `mint` (create, close), `spend` (pause, resume, clock in, clock out, top up, cancel, payout hand-off), `withdraw` (batched payout), `publish` (stake registration) |
 | Settings | ContractsLibrary, unchanged | Fee rate and treasury, read as a reference input |
 | tUSD | Native script | Test stablecoin, devnet and preprod only |
 
@@ -88,7 +88,7 @@ Issues cite these by number.
   - TopUp: payer
   - Cancel: payer, guardian, or the payee's payment credential
 - **D9 Payout.** Anyone may submit. The spend handler only checks that the payment stream script's withdrawal is in the transaction. The withdraw handler validates every payment stream input spent with `Payout`, found by its redeemer in the transaction, and needs at least one:
-  - the payout is due: `payout_period(lower) > paid_periods`, or everything has vested. `payout_period` counts whole payout intervals of accrual time, where the interval is `max(pay_period, 5 days)` (`min_payout_interval_ms`, one epoch on preprod and mainnet)
+  - the payout is due: `payout_period(lower) > paid_periods` and pay has vested since the last payout, or everything has vested. `payout_period` counts whole payout intervals of accrual time, where the interval is `max(pay_period, 5 days)` (`min_payout_interval_ms`, one epoch on preprod and mainnet)
   - amount = vested − `paid`, so one payout pays everything vested
   - the continuing datum sets `paid_periods = payout_period(lower)` and adds the amount to `paid`
   - one payee output per payment stream, with an inline datum equal to the payment stream ID (stops double satisfaction)
@@ -113,11 +113,11 @@ Issues cite these by number.
   - `kind` in the datum is `Continuous` (every payment stream so far) or `Clocked { work_ms, clocked_in_at: Option<Int> }`, fixed at create. `total` pays for `work_ms` of work, so the hourly rate is `total / work_ms × 3,600,000`.
   - `start` and `end` are the dates the payee may clock in between. `pay_period` is 1000, so `vested` equals `earned`.
   - Create leaves it clocked out: `paused_at = start`, `paused_for = 0`, `clocked_in_at = None`.
-  - Clock in is Resume and clock out is Pause, signed by the payee's payment credential; clock in also sets `clocked_in_at`, clock out clears it. The payer and guardian can still pause, which clocks the payee out.
+  - Clock in is Resume and clock out is Pause, signed by the payee's payment credential; clock in also sets `clocked_in_at`, clock out clears it. A clock out never leaves `earned` below `paid`, since a payout may already have paid up to a later time than the clock out's lower bound. The payer and guardian can still pause, which clocks the payee out.
   - Time favours the payer, since the payee picks the validity range: clock in reads the upper bound and clock out the lower bound, so the payee never gains time and loses at most the range's width (D7).
   - `accrual_time` is the worked time: D5's formula with the open session ending at `min(t, clocked_in_at + 24 h, end)`, clamped to `[0, work_ms]`. A session left open stops counting after 24 hours; the next clock in or clock out records it as ended there.
   - Clock in needs `start <= lower bound` and `upper bound < end`, and either no open session or one past its 24 hours.
-  - Payouts keep D9 and D10 with real time in place of accrual time: `payout_period(t) = (min(t, end) - start) / payout_interval`, so the payout agent pays the worked time every 5 days and the reserve formula is unchanged. A payout at or after `end` is the last: it pays what was earned, returns the unearned funds and the reserve to `refund_to`, and burns the ID.
+  - Payouts keep D9 and D10 with real time in place of accrual time: `payout_period(t) = (min(t, end) - start) / payout_interval`, so the payout agent pays the worked time every 5 days when there is new pay, and the reserve formula is unchanged. A payout at or after `end` is the last: it pays what was earned, returns the unearned funds and the reserve to `refund_to`, and burns the ID.
   - Cancel splits as D9. TopUp does not apply to clocked payment streams.
 
 - **D21 Vested pay is final.** No action lowers `vested(t) - paid` or `earned(t) - paid` at the action's own time. A pause or a top-up changes only the future, and a cancel pays at least everything vested.

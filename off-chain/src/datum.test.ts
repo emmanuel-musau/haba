@@ -48,6 +48,7 @@ const datum: PaymentStreamDatum = {
   pausedFor: 0n,
   paidPeriods: 1n,
   paid: 1_000n,
+  kind: { type: "continuous" },
 };
 
 describe.runIf(bundledBlueprint !== null)("datum codecs", () => {
@@ -56,6 +57,11 @@ describe.runIf(bundledBlueprint !== null)("datum codecs", () => {
     expect(decodePaymentStreamDatum(encodePaymentStreamDatum(datum), 0)).toEqual(datum);
     const ada = { ...datum, guardian: null, pausedAt: null, asset: { policy: "", name: "", total: 1n } };
     expect(decodePaymentStreamDatum(encodePaymentStreamDatum(ada), 0)).toEqual(ada);
+    for (const clockedInAt of [null, 1_800_000_600_000n]) {
+      const clocked = { ...datum, kind: { type: "clocked", workMs: 144_000_000n, clockedInAt } } as const;
+      expect(matches(paymentStreamDatumToData(clocked), "haba/types/PaymentStreamDatum")).toBe(true);
+      expect(decodePaymentStreamDatum(encodePaymentStreamDatum(clocked), 0)).toEqual(clocked);
+    }
     const pointer = "addr_test1gqg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zygpqgpsclpdq6";
     for (const wrong of [serializeRewardAddress(hash("22"), false, 0), pointer]) {
       expect(() => encodePaymentStreamDatum({ ...datum, payee: wrong })).toThrow();
@@ -63,7 +69,7 @@ describe.runIf(bundledBlueprint !== null)("datum codecs", () => {
   });
 
   it("round-trips the redeemers", () => {
-    for (const r of ["Pause", "Resume", "TopUp", "Cancel", "Payout"] as const) {
+    for (const r of ["Pause", "Resume", "TopUp", "Cancel", "Payout", "ClockIn", "ClockOut"] as const) {
       expect(matches(spendRedeemerToData(r), "haba/types/SpendRedeemer")).toBe(true);
       expect(spendRedeemerFromData(spendRedeemerToData(r))).toBe(r);
     }

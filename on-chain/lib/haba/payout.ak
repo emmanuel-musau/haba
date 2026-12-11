@@ -3,9 +3,10 @@ use aiken/collection/pairs
 use cardano/address.{Script}
 use cardano/assets.{PolicyId}
 use cardano/transaction.{InlineDatum, Output, Spend, Transaction}
+use contracts_library/vesting/types.{VestedAsset} as vesting_types
 use haba/constants.{agent_fee_lovelace, max_output_lovelace}
 use haba/context.{bounds}
-use haba/earned.{payout_due, payout_period, vested}
+use haba/earned.{payout_due, payout_period, vested, window_closed}
 use haba/escrow.{continuing, holds, id_of, is_ada, tagged}
 use haba/types.{PaymentStreamDatum, Payout}
 
@@ -37,21 +38,31 @@ fn pay(tx: Transaction, own: PolicyId, escrow: Output, lower: Int) -> Bool {
   let paid = datum.paid + amount
   let tagged = tagged(tx, id)
   let escrow_lovelace = assets.lovelace_of(escrow.value)
-  expect and {
-      payout_due(datum, lower),
-      amount > 0,
+  let VestedAsset { policy, name, total } = datum.asset
+  expect payout_due(datum, lower)
+  if paid == total || window_closed(datum, lower) {
+    let refunded = fn(refund: Output, payee_lovelace: Int) {
+      and {
+        refund.address == datum.refund_to,
+        is_ada(datum.asset) || assets.quantity_of(refund.value, policy, name) >= total - paid,
+        escrow_lovelace <= payee_lovelace + assets.lovelace_of(refund.value) + agent_fee_lovelace,
+      }
     }
-  if paid == datum.asset.total {
-    expect [payee, refund] = tagged
     and {
-      pays(payee, datum, amount),
-      refund.address == datum.refund_to,
       assets.quantity_of(tx.mint, own, id) == -1,
-      escrow_lovelace <= assets.lovelace_of(payee.value) + assets.lovelace_of(
-        refund.value,
-      ) + agent_fee_lovelace,
+      if amount > 0 {
+        expect [payee, refund] = tagged
+        pays(payee, datum, amount) && refunded(
+          refund,
+          assets.lovelace_of(payee.value),
+        )
+      } else {
+        expect [refund] = tagged
+        refunded(refund, 0)
+      },
     }
   } else {
+    expect amount > 0
     expect [payee] = tagged
     let output = continuing(tx, escrow, own, id)
     let next = PaymentStreamDatum {

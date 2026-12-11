@@ -18,10 +18,12 @@ const compiled = (name) => {
 
 const credential = `Constr 0 [B #${"00".repeat(28)}]`;
 const address = `Constr 0 [${credential}, Constr 1 []]`;
+const option = (t) => (t === null ? "Constr 1 []" : `Constr 0 [I ${t}]`);
+const kind = (k) => (k ? `Constr 1 [I ${k.work_ms}, ${option(k.clocked_in_at)}]` : "Constr 0 []");
 const datum = (c) =>
   `Constr 0 [${credential}, ${address}, ${address}, Constr 1 [], ` +
   `Constr 0 [B #, B #, I ${c.total}], I ${c.start}, I ${c.end}, I ${c.pay_period}, ` +
-  `${c.paused_at === null ? "Constr 1 []" : `Constr 0 [I ${c.paused_at}]`}, I ${c.paused_for}, I ${c.paid_periods}, I 0]`;
+  `${option(c.paused_at)}, I ${c.paused_for}, I ${c.paid_periods}, I 0, ${kind(c.kind)}]`;
 
 const evaluate = (file, c, withTime) => {
   const args = [`(con data (${datum(c)}))`, ...(withTime ? [`(con data (I ${c.t}))`] : [])];

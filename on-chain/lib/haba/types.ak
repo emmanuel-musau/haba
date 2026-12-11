@@ -17,6 +17,14 @@ pub type PaymentStreamDatum {
   paused_for: Int,
   paid_periods: Int,
   paid: Int,
+  kind: Kind,
+}
+
+/// A continuous payment stream earns over its whole length; a clocked one earns `work_ms` of pay
+/// only while its payee is clocked in.
+pub type Kind {
+  Continuous
+  Clocked { work_ms: Int, clocked_in_at: Option<Int> }
 }
 
 pub type SpendRedeemer {
@@ -25,6 +33,8 @@ pub type SpendRedeemer {
   TopUp
   Cancel
   Payout
+  ClockIn
+  ClockOut
 }
 
 pub type MintRedeemer {

@@ -9,11 +9,11 @@ use contracts_library/settings/types.{SettingsDatum} as settings_types
 use contracts_library/vesting/types.{VestedAsset} as vesting_types
 use haba/earned.{payment_stream_id}
 use haba/fixtures.{
-  ada_payment_stream, month, own, payer_key, payment_stream, settings_name,
-  settings_policy, tusd,
+  ada_payment_stream, clocked_payment_stream, hour, month, own, payer_key,
+  payment_stream, settings_name, settings_policy, tusd,
 }
 use haba/mint.{close, create}
-use haba/types.{FeeConfig, PaymentStreamDatum}
+use haba/types.{Clocked, FeeConfig, PaymentStreamDatum}
 
 const seed = OutputReference { transaction_id: #"55", output_index: 0 }
 
@@ -118,6 +118,38 @@ test create_batch_of_three() {
 
 test create_ada_payment_stream() {
   run(valid([ada_payment_stream(500_000_000)]))
+}
+
+test create_clocked_payment_stream() {
+  run(valid([clocked_payment_stream(400_000_000)]))
+}
+
+test reject_clocked_created_clocked_in() fail {
+  run(
+    valid(
+      [
+        PaymentStreamDatum {
+          ..clocked_payment_stream(400_000_000),
+          paused_at: None,
+          kind: Clocked { work_ms: 40 * hour, clocked_in_at: Some(0) },
+        },
+      ],
+    ),
+  )
+}
+
+test reject_clocked_work_beyond_window() fail {
+  let d = clocked_payment_stream(400_000_000)
+  run(
+    valid(
+      [
+        PaymentStreamDatum {
+          ..d,
+          kind: Clocked { work_ms: d.end - d.start + 1, clocked_in_at: None },
+        },
+      ],
+    ),
+  )
 }
 
 test reject_seed_not_spent() fail {
