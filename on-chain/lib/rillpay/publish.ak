@@ -2,7 +2,7 @@ use cardano/assets.{AssetName, PolicyId, quantity_of}
 use cardano/certificate.{Certificate, RegisterCredential, UnregisterCredential}
 use cardano/transaction.{Transaction}
 
-/// Registration of the stream stake credential, or its deregistration when the
+/// Registration of the payment stream stake credential, or its deregistration when the
 /// transaction burns the settings NFT (D13); the ledger runs this script only
 /// for certificates whose credential is its own hash.
 pub fn allows(

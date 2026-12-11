@@ -43,17 +43,17 @@ const FEE_BPS = 50n;
 const SETTINGS_LOVELACE = 2_500_000n;
 /** D24: a settings change applies no sooner than this after it is proposed. */
 const APPLY_DELAY_MS: Record<Target, number> = { devnet: 60_000, preprod: 86_400_000 };
-/** Holds the stream reference scripts; only the deployer's key can spend them, to reclaim their ADA. */
+/** Holds the payment stream reference scripts; only the deployer's key can spend them, to reclaim their ADA. */
 export const referenceHolder = (owner: string): NativeScript => ({ type: "sig", keyHash: owner });
 
 type Ref = { txHash: string; outputIndex: number };
 type Fee = { feeBps: string; treasury: string };
 
-/** The source a stream script version was built from. */
+/** The source a payment stream script version was built from. */
 export type Build = { commit: string | null; dirty: boolean; compiler: string };
 
-/** One published stream script. Streams created under it keep using it until they close. */
-export type StreamVersion = {
+/** One published payment stream script. Payment streams created under it keep using it until they close. */
+export type PaymentStreamVersion = {
   version: number;
   scriptHash: string;
   rewardAddress: string;
@@ -62,9 +62,12 @@ export type StreamVersion = {
   registered?: true;
 };
 
+/** The record format written now; older records are upgraded when read. */
+const FORMAT = 2;
+
 /** The live deployment of a network, kept in deployments/<network>.json. */
 export type Deployment = {
-  format: 1;
+  format: typeof FORMAT;
   network: Target;
   settings?: {
     policyId: string;
@@ -76,8 +79,8 @@ export type Deployment = {
     /** The settings datum as last read from the chain. */
     fee: { current: Fee; next: Fee | null; nextApply: number | null };
   };
-  streams: StreamVersion[];
-  /** The version new streams are created under. */
+  paymentStreams: PaymentStreamVersion[];
+  /** The version new payment streams are created under. */
   current?: number;
 };
 
@@ -88,7 +91,14 @@ export const historyPath = (file: string) => file.replace(/\.json$/, ".history.j
 
 /** The deployment recorded in `file`, or null when there is none. */
 export function readDeployment(network: Target, file = deploymentPath(network)): Deployment | null {
-  return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null;
+  if (!existsSync(file)) return null;
+  const d = JSON.parse(readFileSync(file, "utf8"));
+  if (d.format !== 1) return d;
+  const { streams, ...rest } = d;
+  const upgraded: Deployment = { ...rest, format: FORMAT, paymentStreams: streams };
+  write(file, upgraded);
+  record(file, "format-upgraded", { from: 1, to: FORMAT });
+  return upgraded;
 }
 
 /** The events recorded for the deployment kept in `file`, oldest first. */
@@ -121,10 +131,10 @@ function currentBuild(): Build {
   }
 }
 
-/** The stream validator with the settings policy and token name applied. */
-export function streamScript(settingsPolicyId: string, settingsTokenName: string) {
+/** The payment stream validator with the settings policy and token name applied. */
+export function paymentStreamScript(settingsPolicyId: string, settingsTokenName: string) {
   if (bundledBlueprint === null) throw new Error("No blueprint bundled: run the on-chain build first");
-  const code = applyParamsToScript(findValidator(bundledBlueprint, "stream.mint"), [
+  const code = applyParamsToScript(findValidator(bundledBlueprint, "payment_stream.mint"), [
     settingsPolicyId,
     settingsTokenName,
   ]);
@@ -223,8 +233,8 @@ type Options = { file?: string };
 
 /**
  * Bring `network` to a full deployment of the current build, recorded in `file`. A build whose
- * stream script is new is published as the next version; earlier versions stay registered so
- * their streams keep paying out. Each step is saved before its transaction is sent, a recorded
+ * payment stream script is new is published as the next version; earlier versions stay registered so
+ * their payment streams keep paying out. Each step is saved before its transaction is sent, a recorded
  * step that is not on chain is sent again, and every change is appended to the history.
  */
 export async function deploy(
@@ -233,7 +243,7 @@ export async function deploy(
   { file = deploymentPath(network) }: Options = {},
 ): Promise<{ deployment: Deployment; changed: boolean }> {
   const { provider, wallet, builder, send, settingsUtxo, unspent, registered } = await open(env, network);
-  let d: Deployment = readDeployment(network, file) ?? { format: 1, network, streams: [] };
+  let d: Deployment = readDeployment(network, file) ?? { format: FORMAT, network, paymentStreams: [] };
   const save = () => write(file, d);
   const address = await wallet.getChangeAddress();
   let changed = false;
@@ -252,10 +262,10 @@ export async function deploy(
       (u) => u.input.txHash === seed.txHash && u.input.outputIndex === seed.outputIndex,
     );
 
-  if (d.format !== 1 || (d.settings && !(await settingsUtxo(d.settings)) && !(await seedUnspent(d.settings.seed)))) {
+  if (d.format !== FORMAT || (d.settings && !(await settingsUtxo(d.settings)) && !(await seedUnspent(d.settings.seed)))) {
     if (network !== "devnet") throw new Error(`The settings in ${file} are not on chain and their seed is spent`);
     record(file, "reset", { reason: "the recorded deployment is not on this chain", snapshot: d });
-    d = { format: 1, network, streams: [] };
+    d = { format: FORMAT, network, paymentStreams: [] };
     changed = true;
   }
 
@@ -314,69 +324,69 @@ export async function deploy(
     changed = true;
   }
 
-  const script = streamScript(settings.policyId, settings.tokenName);
+  const script = paymentStreamScript(settings.policyId, settings.tokenName);
   const scriptHash = resolveScriptHash(script.code, script.version);
-  let found = d.streams.find((s) => s.scriptHash === scriptHash);
+  let found = d.paymentStreams.find((s) => s.scriptHash === scriptHash);
   if (!found) {
     const build = currentBuild();
     if (network !== "devnet" && (build.commit === null || build.dirty)) {
-      throw new Error(`Commit the on-chain changes before publishing a new stream script to ${network}`);
+      throw new Error(`Commit the on-chain changes before publishing a new payment stream script to ${network}`);
     }
     found = {
-      version: (d.streams.at(-1)?.version ?? 0) + 1,
+      version: (d.paymentStreams.at(-1)?.version ?? 0) + 1,
       scriptHash,
       rewardAddress: builder.rewardAddress(script),
       build,
     };
-    d.streams.push(found);
+    d.paymentStreams.push(found);
     save();
     changed = true;
   }
-  const stream = found;
-  if (d.current !== stream.version) {
-    if (stream.registered) {
-      record(file, "current-version", { from: d.current ?? null, to: stream.version, scriptHash });
+  const paymentStream = found;
+  if (d.current !== paymentStream.version) {
+    if (paymentStream.registered) {
+      record(file, "current-version", { from: d.current ?? null, to: paymentStream.version, scriptHash });
     }
-    d.current = stream.version;
+    d.current = paymentStream.version;
     save();
     changed = true;
   }
 
-  if (!(stream.reference && (await unspent(stream.reference)))) {
+  if (!(paymentStream.reference && (await unspent(paymentStream.reference)))) {
     await fundOnDevnet();
     const holder = builder.scriptAddress(referenceHolder(settings.owner));
     const built = await send(
-      `Stream script v${stream.version} published`,
+      `Payment stream script v${paymentStream.version} published`,
       [output({ address: holder, value: {}, scriptRef: script, label: "reference" })],
       (built) => {
         const out = built.outputs.find((o) => o.label === "reference")!;
-        stream.reference = { txHash: built.txHash, outputIndex: out.outputIndex, address: holder };
+        paymentStream.reference = { txHash: built.txHash, outputIndex: out.outputIndex, address: holder };
         save();
       },
     );
     changed = true;
-    record(file, "stream-published", {
+    record(file, "payment-stream-published", {
       tx: built.txHash,
-      version: stream.version,
+      version: paymentStream.version,
       scriptHash,
-      build: stream.build,
+      build: paymentStream.build,
     });
   }
 
-  if (!(await registered(stream.rewardAddress))) {
+  if (!(await registered(paymentStream.rewardAddress))) {
     await fundOnDevnet();
-    const reference = await unspent(stream.reference!);
-    const built = await send(`Stake credential v${stream.version} registered`, [
+    const reference = await unspent(paymentStream.reference!);
+    const built = await send(`Stake credential v${paymentStream.version} registered`, [
       certificate.stakeRegistration({
-        stake: stream.rewardAddress,
+        stake: paymentStream.rewardAddress,
         witness: { plutus: { reference: reference! }, redeemer: { data: mConStr0([]) } },
       }),
     ]);
     changed = true;
-    record(file, "stake-registered", { tx: built.txHash, version: stream.version });
+    record(file, "stake-registered", { tx: built.txHash, version: paymentStream.version });
   }
-  if (!stream.registered) {
-    stream.registered = true;
+  if (!paymentStream.registered) {
+    paymentStream.registered = true;
     save();
   }
 
@@ -387,7 +397,7 @@ export async function deploy(
 async function live(env: GiftCardEnv, network: Target, file: string) {
   const chain = await open(env, network);
   const d = readDeployment(network, file);
-  if (d?.format !== 1 || !d.settings) throw new Error(`No deployment in ${file}: run \`just deploy ${network}\``);
+  if (d?.format !== FORMAT || !d.settings) throw new Error(`No deployment in ${file}: run \`just deploy ${network}\``);
   const utxo = await chain.settingsUtxo(d.settings);
   if (!utxo) throw new Error(`The settings in ${file} are not on chain: run \`just deploy ${network}\``);
   return { ...chain, d, settings: d.settings, utxo, ...readSettings(utxo, env.networkId) };
@@ -403,7 +413,7 @@ async function recordFee(env: GiftCardEnv, network: Target, file: string, event:
 
 /**
  * Propose a new fee or treasury. It can be applied once the settings' apply delay has passed,
- * and never changes the fee of a stream already created.
+ * and never changes the fee of a payment stream already created.
  */
 export async function proposeFee(
   env: GiftCardEnv,
@@ -418,7 +428,7 @@ export async function proposeFee(
   };
   const maxFeeBps = BigInt(bundledConstants?.max_fee_bps ?? 0);
   if (next.feeBps < 0n || next.feeBps > maxFeeBps) {
-    throw new Error(`The fee must be between 0 and ${maxFeeBps} bps: the stream policy refuses any other`);
+    throw new Error(`The fee must be between 0 and ${maxFeeBps} bps: the payment stream policy refuses any other`);
   }
   const built = await send(
     "Fee change proposed",
@@ -457,25 +467,25 @@ export async function applyFee(env: GiftCardEnv, network: Target, { file = deplo
 }
 
 /**
- * Close the settings and deregister every stream version's stake credential, then reclaim every
+ * Close the settings and deregister every payment stream version's stake credential, then reclaim every
  * reference script's ADA, all signed by the deployer. The record moves into the history and
- * `file` is deleted. New streams can no longer be created, and payouts of streams still open
+ * `file` is deleted. New payment streams can no longer be created, and payouts of payment streams still open
  * stop until the credentials are registered again.
  */
 export async function retire(env: GiftCardEnv, network: Target, { file = deploymentPath(network) }: Options = {}) {
   const { send, settingsUtxo, unspent, registered } = await open(env, network);
   const d = readDeployment(network, file);
-  if (d?.format !== 1 || !d.settings) throw new Error(`No deployment in ${file}`);
+  if (d?.format !== FORMAT || !d.settings) throw new Error(`No deployment in ${file}`);
   const { settings } = d;
   const txs: string[] = [];
 
   const settingsNow = await settingsUtxo(settings);
   if (settingsNow) {
     const deregistrations = [];
-    for (const v of d.streams) {
+    for (const v of d.paymentStreams) {
       if (!(await registered(v.rewardAddress))) continue;
       const reference = v.reference && (await unspent(v.reference));
-      if (!reference) throw new Error(`The stream v${v.version} reference script is not on chain`);
+      if (!reference) throw new Error(`The payment stream v${v.version} reference script is not on chain`);
       deregistrations.push(
         certificate.stakeDeregistration({
           stake: v.rewardAddress,
@@ -495,7 +505,7 @@ export async function retire(env: GiftCardEnv, network: Target, { file = deploym
   }
 
   const references = [];
-  for (const v of d.streams) {
+  for (const v of d.paymentStreams) {
     const reference = v.reference && (await unspent(v.reference));
     if (reference) references.push(spend.native({ utxo: reference, script: referenceHolder(settings.owner) }));
   }
@@ -511,11 +521,11 @@ export async function status(env: GiftCardEnv, network: Target, { file = deploym
   const { settingsUtxo, unspent, registered } = await open(env, network);
   const d = readDeployment(network, file);
   const history = readHistory(file).map(({ at, event }) => `${at} ${event}`);
-  if (d?.format !== 1 || !d.settings) return { recorded: d, history, chain: null };
+  if (d?.format !== FORMAT || !d.settings) return { recorded: d, history, chain: null };
   const utxo = await settingsUtxo(d.settings);
-  const streams = [];
-  for (const v of d.streams) {
-    streams.push({
+  const paymentStreams = [];
+  for (const v of d.paymentStreams) {
+    paymentStreams.push({
       version: v.version,
       current: v.version === d.current,
       scriptHash: v.scriptHash,
@@ -523,7 +533,7 @@ export async function status(env: GiftCardEnv, network: Target, { file = deploym
       registered: await registered(v.rewardAddress),
     });
   }
-  return { recorded: d, history, chain: { fee: utxo ? readSettings(utxo, env.networkId).fee : null, streams } };
+  return { recorded: d, history, chain: { fee: utxo ? readSettings(utxo, env.networkId).fee : null, paymentStreams } };
 }
 
 const USAGE = "Usage: deploy <devnet|preprod> [status | propose [--fee-bps N] [--treasury ADDR] | apply | retire]";
@@ -560,7 +570,7 @@ async function main([target, command = "deploy", ...rest]: string[]) {
       break;
     case "retire":
       if (network !== "devnet" && !rest.includes("--confirm")) {
-        throw new Error(`Retiring ${network} stops every open stream's payouts: add --confirm`);
+        throw new Error(`Retiring ${network} stops every open payment stream's payouts: add --confirm`);
       }
       await retire(env, network);
       break;

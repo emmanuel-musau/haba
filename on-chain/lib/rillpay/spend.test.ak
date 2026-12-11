@@ -9,59 +9,60 @@ use cardano/transaction.{
 }
 use contracts_library/vesting/types.{VestedAsset} as vesting_types
 use rillpay/constants.{max_output_lovelace}
-use rillpay/earned.{earned, reserve_required, withdrawable}
+use rillpay/earned.{earned, reserve_required, vested}
 use rillpay/fixtures.{
-  ada_stream, box, month, own, payee_key, payer_key, stream, tusd,
+  ada_payment_stream, escrow, month, own, payee_key, payer_key, payment_stream,
+  tusd,
 }
 use rillpay/spend.{validate}
 use rillpay/types.{
-  Cancel, Pause, Payout, Resume, SpendRedeemer, StreamDatum, TopUp,
+  Cancel, Pause, PaymentStreamDatum, Payout, Resume, SpendRedeemer, TopUp,
 }
 
 const id = #"abcd"
 
-const box_ref = OutputReference { transaction_id: #"99", output_index: 0 }
+const escrow_ref = OutputReference { transaction_id: #"99", output_index: 0 }
 
 const guardian_key = #"88888888888888888888888888888888888888888888888888888888"
 
 const day = 86_400_000
 
-/// Day 45 of a monthly stream: mid-way through the second period.
+/// Day 45 of a monthly payment stream: mid-way through the second period.
 const t = 45 * day
 
 const upper = t + 600_000
 
-fn active() -> StreamDatum {
-  stream(12_000_000_000)
+fn active() -> PaymentStreamDatum {
+  payment_stream(12_000_000_000)
 }
 
 fn tx(
-  d: StreamDatum,
+  d: PaymentStreamDatum,
   outputs: List<Output>,
   signers: List<ByteArray>,
 ) -> Transaction {
   Transaction {
     ..placeholder,
-    inputs: [Input { output_reference: box_ref, output: box(id, d) }],
+    inputs: [Input { output_reference: escrow_ref, output: escrow(id, d) }],
     outputs,
     validity_range: interval.between(t, upper),
     extra_signatories: signers,
   }
 }
 
-fn run(tx: Transaction, d: StreamDatum, redeemer: SpendRedeemer) -> Bool {
-  validate(tx, box_ref, d, redeemer)
+fn run(tx: Transaction, d: PaymentStreamDatum, redeemer: SpendRedeemer) -> Bool {
+  validate(tx, escrow_ref, d, redeemer)
 }
 
-fn continuing(d: StreamDatum, new: StreamDatum) -> Output {
-  Output { ..box(id, d), datum: InlineDatum(new) }
+fn continuing(d: PaymentStreamDatum, new: PaymentStreamDatum) -> Output {
+  Output { ..escrow(id, d), datum: InlineDatum(new) }
 }
 
-fn paused(d: StreamDatum) -> StreamDatum {
-  StreamDatum { ..d, paused_at: Some(upper) }
+fn paused(d: PaymentStreamDatum) -> PaymentStreamDatum {
+  PaymentStreamDatum { ..d, paused_at: Some(upper) }
 }
 
-fn pause_tx(d: StreamDatum, signers: List<ByteArray>) -> Transaction {
+fn pause_tx(d: PaymentStreamDatum, signers: List<ByteArray>) -> Transaction {
   tx(d, [continuing(d, paused(d))], signers)
 }
 
@@ -71,7 +72,7 @@ test pause_by_payer() {
 
 test pause_by_script_guardian() {
   let guardian = Script(guardian_key)
-  let d = StreamDatum { ..active(), guardian: Some(guardian) }
+  let d = PaymentStreamDatum { ..active(), guardian: Some(guardian) }
   run(
     Transaction { ..pause_tx(d, []), withdrawals: [Pair(guardian, 0)] },
     d,
@@ -84,13 +85,16 @@ test reject_pause_unsigned() fail {
 }
 
 test reject_pause_twice() fail {
-  let d = StreamDatum { ..active(), paused_at: Some(t - day) }
+  let d = PaymentStreamDatum { ..active(), paused_at: Some(t - day) }
   run(tx(d, [continuing(d, paused(d))], [payer_key]), d, Pause)
 }
 
 test reject_pause_changing_payee() fail {
   let d = active()
-  let new = StreamDatum { ..paused(d), payee: from_verification_key(payer_key) }
+  let new = PaymentStreamDatum {
+    ..paused(d),
+    payee: from_verification_key(payer_key),
+  }
   run(tx(d, [continuing(d, new)], [payer_key]), d, Pause)
 }
 
@@ -144,23 +148,27 @@ test reject_open_ended_validity() fail {
 }
 
 test resume_by_guardian() {
-  let d = StreamDatum {
+  let d = PaymentStreamDatum {
     ..active(),
     guardian: Some(VerificationKey(guardian_key)),
     paused_at: Some(30 * day),
   }
-  let new = StreamDatum { ..d, paused_at: None, paused_for: t - 30 * day }
+  let new = PaymentStreamDatum {
+    ..d,
+    paused_at: None,
+    paused_for: t - 30 * day,
+  }
   run(tx(d, [continuing(d, new)], [guardian_key]), d, Resume)
 }
 
 test resume_after_pausing_before_start() {
-  let d = StreamDatum {
+  let d = PaymentStreamDatum {
     ..active(),
     start: t - day,
     end: t - day + 12 * month,
     paused_at: Some(t - 3 * day),
   }
-  let new = StreamDatum { ..d, paused_at: None, paused_for: day }
+  let new = PaymentStreamDatum { ..d, paused_at: None, paused_for: day }
   run(tx(d, [continuing(d, new)], [payer_key]), d, Resume)
 }
 
@@ -170,55 +178,55 @@ test reject_resume_active() fail {
 }
 
 test reject_resume_before_pause() fail {
-  let d = StreamDatum { ..active(), paused_at: Some(t + day) }
-  let new = StreamDatum { ..d, paused_at: None, paused_for: -day }
+  let d = PaymentStreamDatum { ..active(), paused_at: Some(t + day) }
+  let new = PaymentStreamDatum { ..d, paused_at: None, paused_for: -day }
   run(tx(d, [continuing(d, new)], [payer_key]), d, Resume)
 }
 
-fn topped_up(total: Int, end: Int) -> StreamDatum {
+fn topped_up(total: Int, end: Int) -> PaymentStreamDatum {
   let d = active()
-  StreamDatum { ..d, asset: VestedAsset { ..d.asset, total }, end }
+  PaymentStreamDatum { ..d, asset: VestedAsset { ..d.asset, total }, end }
 }
 
 test top_up_extends() {
   let new = topped_up(18_000_000_000, 18 * month)
-  run(tx(active(), [box(id, new)], [payer_key]), active(), TopUp)
+  run(tx(active(), [escrow(id, new)], [payer_key]), active(), TopUp)
 }
 
 test reject_top_up_lowering_earned() fail {
   let new = topped_up(12_000_000_001, 18 * month)
-  run(tx(active(), [box(id, new)], [payer_key]), active(), TopUp)
+  run(tx(active(), [escrow(id, new)], [payer_key]), active(), TopUp)
 }
 
 test reject_top_up_unsigned() fail {
   let new = topped_up(18_000_000_000, 18 * month)
-  run(tx(active(), [box(id, new)], []), active(), TopUp)
+  run(tx(active(), [escrow(id, new)], []), active(), TopUp)
 }
 
 test reject_top_up_changing_payee() fail {
-  let new = StreamDatum {
+  let new = PaymentStreamDatum {
     ..topped_up(18_000_000_000, 18 * month),
     payee: from_verification_key(payer_key),
   }
-  run(tx(active(), [box(id, new)], [payer_key]), active(), TopUp)
+  run(tx(active(), [escrow(id, new)], [payer_key]), active(), TopUp)
 }
 
 test reject_top_up_lowering_total() fail {
-  let d = StreamDatum {
+  let d = PaymentStreamDatum {
     ..active(),
     start: 60 * day,
     end: 60 * day + 12 * month,
   }
-  let new = StreamDatum {
+  let new = PaymentStreamDatum {
     ..d,
     asset: VestedAsset { ..d.asset, total: 11_000_000_000 },
   }
-  run(tx(d, [box(id, new)], [payer_key]), d, TopUp)
+  run(tx(d, [escrow(id, new)], [payer_key]), d, TopUp)
 }
 
 test reject_top_up_shortening_end() fail {
   let new = topped_up(12_000_000_000, 11 * month)
-  run(tx(active(), [box(id, new)], [payer_key]), active(), TopUp)
+  run(tx(active(), [escrow(id, new)], [payer_key]), active(), TopUp)
 }
 
 test reject_top_up_without_funds() fail {
@@ -226,7 +234,7 @@ test reject_top_up_without_funds() fail {
   run(
     tx(
       active(),
-      [Output { ..box(id, active()), datum: InlineDatum(new) }],
+      [Output { ..escrow(id, active()), datum: InlineDatum(new) }],
       [payer_key],
     ),
     active(),
@@ -252,12 +260,12 @@ fn tagged(
 }
 
 fn cancel_tx(
-  d: StreamDatum,
+  d: PaymentStreamDatum,
   to_payee: Int,
   signers: List<ByteArray>,
 ) -> Transaction {
   let VestedAsset { policy, name, total } = d.asset
-  let box_lovelace = reserve_required(d)
+  let escrow_lovelace = reserve_required(d)
   Transaction {
     ..tx(
       d,
@@ -265,7 +273,7 @@ fn cancel_tx(
         tagged(d.payee, payee_lovelace, policy, name, to_payee),
         tagged(
           d.refund_to,
-          box_lovelace - payee_lovelace,
+          escrow_lovelace - payee_lovelace,
           policy,
           name,
           total - d.paid - to_payee,
@@ -277,7 +285,7 @@ fn cancel_tx(
   }
 }
 
-fn owed(d: StreamDatum) -> Int {
+fn owed(d: PaymentStreamDatum) -> Int {
   earned(d, upper) - d.paid
 }
 
@@ -295,7 +303,7 @@ test reject_cancel_paying_one_less() fail {
 
 test reject_cancel_paying_whole_periods() fail {
   let d = active()
-  run(cancel_tx(d, withdrawable(d, upper) - d.paid, [payer_key]), d, Cancel)
+  run(cancel_tx(d, vested(d, upper) - d.paid, [payer_key]), d, Cancel)
 }
 
 test reject_cancel_without_burn() fail {
@@ -381,9 +389,9 @@ test reject_cancel_paying_another_address() fail {
   )
 }
 
-fn ada_paid_once() -> StreamDatum {
-  StreamDatum {
-    ..ada_stream(1_200_000_000),
+fn ada_paid_once() -> PaymentStreamDatum {
+  PaymentStreamDatum {
+    ..ada_payment_stream(1_200_000_000),
     paid_periods: 1,
     paid: 100_000_000,
   }
@@ -391,13 +399,13 @@ fn ada_paid_once() -> StreamDatum {
 
 fn ada_cancel_tx(to_payee: Int) -> Transaction {
   let d = ada_paid_once()
-  let box_lovelace = reserve_required(d) + d.asset.total - d.paid
+  let escrow_lovelace = reserve_required(d) + d.asset.total - d.paid
   Transaction {
     ..tx(
       d,
       [
         tagged(d.payee, to_payee, "", "", 0),
-        tagged(d.refund_to, box_lovelace - to_payee, "", "", 0),
+        tagged(d.refund_to, escrow_lovelace - to_payee, "", "", 0),
       ],
       [payer_key],
     ),
@@ -405,7 +413,7 @@ fn ada_cancel_tx(to_payee: Int) -> Transaction {
   }
 }
 
-test cancel_ada_stream_after_a_payout() {
+test cancel_ada_payment_stream_after_a_payout() {
   run(ada_cancel_tx(owed(ada_paid_once())), ada_paid_once(), Cancel)
 }
 
@@ -437,7 +445,7 @@ fn without_token(output: Output) -> Output {
   Output { ..output, value: assets.add(output.value, own, id, -1) }
 }
 
-test attack_pause_box_without_token() fail {
+test attack_pause_escrow_without_token() fail {
   let d = active()
   let ok = pause_tx(d, [payer_key])
   expect [input] = ok.inputs
@@ -453,7 +461,7 @@ test attack_pause_box_without_token() fail {
   )
 }
 
-test attack_pause_box_with_foreign_token() fail {
+test attack_pause_escrow_with_foreign_token() fail {
   let d = active()
   let foreign = fn(output: Output) {
     Output {
@@ -490,8 +498,8 @@ test attack_pause_sending_token_to_attacker() fail {
 }
 
 test attack_resume_changing_payee() fail {
-  let d = StreamDatum { ..active(), paused_at: Some(30 * day) }
-  let new = StreamDatum {
+  let d = PaymentStreamDatum { ..active(), paused_at: Some(30 * day) }
+  let new = PaymentStreamDatum {
     ..d,
     paused_at: None,
     paused_for: t - 30 * day,
@@ -500,29 +508,29 @@ test attack_resume_changing_payee() fail {
   run(tx(d, [continuing(d, new)], [payer_key]), d, Resume)
 }
 
-test attack_pause_with_another_streams_guardian() fail {
+test attack_pause_with_another_payment_streams_guardian() fail {
   let a = active()
-  let b = StreamDatum {
+  let b = PaymentStreamDatum {
     ..active(),
     guardian: Some(VerificationKey(guardian_key)),
   }
-  let b_box = Output { ..box(other_id, b), datum: InlineDatum(paused(b)) }
+  let b_escrow = Output { ..escrow(other_id, b), datum: InlineDatum(paused(b)) }
   let ok = pause_tx(a, [guardian_key])
   run(
     Transaction {
       ..ok,
       inputs: list.concat(
         ok.inputs,
-        [Input { output_reference: other_ref, output: box(other_id, b) }],
+        [Input { output_reference: other_ref, output: escrow(other_id, b) }],
       ),
-      outputs: list.concat(ok.outputs, [b_box]),
+      outputs: list.concat(ok.outputs, [b_escrow]),
     },
     a,
     Pause,
   )
 }
 
-test attack_cancel_two_streams_with_one_set_of_outputs() fail {
+test attack_cancel_two_payment_streams_with_one_set_of_outputs() fail {
   let d = active()
   let ok = cancel_tx(d, owed(d), [payer_key])
   validate(
@@ -530,7 +538,7 @@ test attack_cancel_two_streams_with_one_set_of_outputs() fail {
       ..ok,
       inputs: list.concat(
         ok.inputs,
-        [Input { output_reference: other_ref, output: box(other_id, d) }],
+        [Input { output_reference: other_ref, output: escrow(other_id, d) }],
       ),
       mint: assets.add(ok.mint, own, other_id, -1),
     },

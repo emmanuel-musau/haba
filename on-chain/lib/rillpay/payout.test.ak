@@ -10,27 +10,27 @@ use cardano/transaction.{
   placeholder,
 }
 use contracts_library/vesting/types.{VestedAsset} as vesting_types
-use rillpay/earned.{
-  earned, payout_due, payout_period, reserve_required, withdrawable,
+use rillpay/earned.{earned, payout_due, payout_period, reserve_required, vested}
+use rillpay/fixtures.{
+  ada_payment_stream, escrow, month, own, payment_stream, payment_stream_address,
 }
-use rillpay/fixtures.{ada_stream, box, month, own, stream, stream_address}
 use rillpay/payout.{validate}
 use rillpay/spend
-use rillpay/types.{Pause, Payout, Resume, SpendRedeemer, StreamDatum}
+use rillpay/types.{Pause, PaymentStreamDatum, Payout, Resume, SpendRedeemer}
 
 const day = 86_400_000
 
-/// Day 45 of a monthly stream: the first month has unlocked, the second has not.
+/// Day 45 of a monthly payment stream: the first month has vested, the second has not.
 const t = 45 * day
 
 const payee_lovelace = 1_500_000
 
-fn active() -> StreamDatum {
-  stream(12_000_000_000)
+fn active() -> PaymentStreamDatum {
+  payment_stream(12_000_000_000)
 }
 
-fn paying(d: StreamDatum, key: ByteArray) -> StreamDatum {
-  StreamDatum { ..d, payee: from_verification_key(key) }
+fn paying(d: PaymentStreamDatum, key: ByteArray) -> PaymentStreamDatum {
+  PaymentStreamDatum { ..d, payee: from_verification_key(key) }
 }
 
 fn ref(i: Int) -> OutputReference {
@@ -41,19 +41,24 @@ fn id(i: Int) -> AssetName {
   bytearray.push(#"ab", i)
 }
 
-fn amount(d: StreamDatum, at: Int) -> Int {
-  withdrawable(d, at) - d.paid
+fn amount(d: PaymentStreamDatum, at: Int) -> Int {
+  vested(d, at) - d.paid
 }
 
-fn next(d: StreamDatum, at: Int) -> StreamDatum {
-  StreamDatum {
+fn next(d: PaymentStreamDatum, at: Int) -> PaymentStreamDatum {
+  PaymentStreamDatum {
     ..d,
     paid_periods: payout_period(d, at),
     paid: d.paid + amount(d, at),
   }
 }
 
-fn payee_output(i: Int, d: StreamDatum, pay: Int, lovelace: Int) -> Output {
+fn payee_output(
+  i: Int,
+  d: PaymentStreamDatum,
+  pay: Int,
+  lovelace: Int,
+) -> Output {
   let VestedAsset { policy, name, .. } = d.asset
   Output {
     address: d.payee,
@@ -63,8 +68,8 @@ fn payee_output(i: Int, d: StreamDatum, pay: Int, lovelace: Int) -> Output {
   }
 }
 
-/// The continuing box after paying `amount` at `at`, `drop` lovelace lighter.
-fn continuing(i: Int, d: StreamDatum, at: Int, drop: Int) -> Output {
+/// The continuing escrow after paying `amount` at `at`, `drop` lovelace lighter.
+fn continuing(i: Int, d: PaymentStreamDatum, at: Int, drop: Int) -> Output {
   let new = next(d, at)
   let VestedAsset { policy, name, total } = d.asset
   let (unpaid_lovelace, asset_left) = if policy == "" {
@@ -73,7 +78,7 @@ fn continuing(i: Int, d: StreamDatum, at: Int, drop: Int) -> Output {
     (0, total - new.paid)
   }
   Output {
-    address: stream_address(),
+    address: payment_stream_address(),
     value: assets.from_lovelace(reserve_required(d) + unpaid_lovelace - drop)
       |> assets.add(policy, name, asset_left)
       |> assets.add(own, id(i), 1),
@@ -83,7 +88,7 @@ fn continuing(i: Int, d: StreamDatum, at: Int, drop: Int) -> Output {
 }
 
 fn payout_tx(
-  streams: List<StreamDatum>,
+  payment_streams: List<PaymentStreamDatum>,
   outputs: List<Output>,
   at: Int,
 ) -> Transaction {
@@ -91,31 +96,35 @@ fn payout_tx(
   Transaction {
     ..placeholder,
     inputs: list.indexed_map(
-      streams,
-      fn(i, d) { Input { output_reference: ref(i), output: box(id(i), d) } },
+      payment_streams,
+      fn(i, d) { Input { output_reference: ref(i), output: escrow(id(i), d) } },
     ),
     outputs,
     validity_range: interval.between(at, at + 600_000),
     withdrawals: [Pair(Script(own), 0)],
     redeemers: list.indexed_map(
-      streams,
+      payment_streams,
       fn(i, _) { Pair(Spend(ref(i)), payout) },
     ),
   }
 }
 
-/// A valid payout of each stream at `at`, with `tip` lovelace from each box going to the submitter.
-fn valid(streams: List<StreamDatum>, at: Int, tip: Int) -> Transaction {
+/// A valid payout of each payment stream at `at`, with `agent_fee` lovelace from each escrow going to the payout agent.
+fn valid(
+  payment_streams: List<PaymentStreamDatum>,
+  at: Int,
+  agent_fee: Int,
+) -> Transaction {
   payout_tx(
-    streams,
+    payment_streams,
     list.concat(
       list.indexed_map(
-        streams,
+        payment_streams,
         fn(i, d) { payee_output(i, d, amount(d, at), payee_lovelace) },
       ),
       list.indexed_map(
-        streams,
-        fn(i, d) { continuing(i, d, at, payee_lovelace + tip) },
+        payment_streams,
+        fn(i, d) { continuing(i, d, at, payee_lovelace + agent_fee) },
       ),
     ),
     at,
@@ -140,45 +149,51 @@ fn with_continuing(output: Output) -> Transaction {
   )
 }
 
-test pay_one_stream() {
+test pay_one_payment_stream() {
   run(valid([active()], t, 0))
 }
 
 test pay_three_payees() {
   run(
     valid(
-      [active(), paying(active(), #"01"), paying(stream(6_000_000_000), #"02")],
+      [
+        active(),
+        paying(active(), #"01"),
+        paying(payment_stream(6_000_000_000), #"02"),
+      ],
       t,
       0,
     ),
   )
 }
 
-test pay_two_streams_of_one_payee() {
-  run(valid([active(), stream(6_000_000_000)], t, 0))
+test pay_two_payment_streams_of_one_payee() {
+  run(valid([active(), payment_stream(6_000_000_000)], t, 0))
 }
 
-test pay_with_tip() {
-  run(valid([active(), stream(6_000_000_000)], t, 100_000))
+test pay_with_agent_fee() {
+  run(valid([active(), payment_stream(6_000_000_000)], t, 100_000))
 }
 
 test pay_during_pause_for_a_period_before_it() {
-  run(valid([StreamDatum { ..active(), paused_at: Some(40 * day) }], t, 0))
+  run(
+    valid([PaymentStreamDatum { ..active(), paused_at: Some(40 * day) }], t, 0),
+  )
 }
 
 test pay_at_period_boundary() {
   run(valid([active()], month, 0))
 }
 
-test pay_ada_stream_above_output_cap() {
-  let d = ada_stream(120_000_000)
+test pay_ada_payment_stream_above_output_cap() {
+  let d = ada_payment_stream(120_000_000)
   let pay = amount(d, t)
   payout_tx([d], [payee_output(0, d, 0, pay), continuing(0, d, t, pay)], t)
     |> run
 }
 
-fn closing() -> StreamDatum {
-  StreamDatum { ..active(), paid_periods: 11, paid: 11_000_000_000 }
+fn closing() -> PaymentStreamDatum {
+  PaymentStreamDatum { ..active(), paid_periods: 11, paid: 11_000_000_000 }
 }
 
 fn final_tx(to_payee: Int, refund_to: Address, burn: Int) -> Transaction {
@@ -202,7 +217,7 @@ fn final_tx(to_payee: Int, refund_to: Address, burn: Int) -> Transaction {
   }
 }
 
-test final_payout_closes_stream() {
+test final_payout_closes_payment_stream() {
   run(final_tx(1_000_000_000, closing().refund_to, -1))
 }
 
@@ -218,7 +233,7 @@ test reject_final_without_burn() fail {
   run(final_tx(1_000_000_000, closing().refund_to, 0))
 }
 
-test reject_final_tip_above_cap() fail {
+test reject_final_agent_fee_above_cap() fail {
   let tx = final_tx(1_000_000_000, closing().refund_to, -1)
   expect [payee, refund] = tx.outputs
   run(
@@ -243,7 +258,7 @@ test ignore_other_scripts_inputs() {
         Input {
           output_reference: other,
           output: Output {
-            ..box(id(0), active()),
+            ..escrow(id(0), active()),
             address: Address {
               payment_credential: Script(#"02"),
               stake_credential: None,
@@ -258,7 +273,11 @@ test ignore_other_scripts_inputs() {
 }
 
 test reject_payout_before_interval() fail {
-  let d = StreamDatum { ..stream(30_000_000), end: 30 * day, step: 1000 }
+  let d = PaymentStreamDatum {
+    ..payment_stream(30_000_000),
+    end: 30 * day,
+    pay_period: 1000,
+  }
   let at = 3 * day
   payout_tx(
     [d],
@@ -269,7 +288,7 @@ test reject_payout_before_interval() fail {
 }
 
 test reject_zero_payout() fail {
-  run(valid([stream(5)], t, 0))
+  run(valid([payment_stream(5)], t, 0))
 }
 
 test reject_continuing_short_of_asset() fail {
@@ -285,7 +304,7 @@ test reject_continuing_short_of_asset() fail {
 }
 
 test reject_ada_paying_one_under() fail {
-  let d = ada_stream(120_000_000)
+  let d = ada_payment_stream(120_000_000)
   let pay = amount(d, t) - 1
   payout_tx([d], [payee_output(0, d, 0, pay), continuing(0, d, t, pay)], t)
     |> run
@@ -323,13 +342,15 @@ test reject_payout_without_setting_paid_periods() fail {
     with_continuing(
       Output {
         ..output,
-        datum: InlineDatum(StreamDatum { ..next(active(), t), paid_periods: 0 }),
+        datum: InlineDatum(
+          PaymentStreamDatum { ..next(active(), t), paid_periods: 0 },
+        ),
       },
     ),
   )
 }
 
-test reject_tip_above_cap() fail {
+test reject_agent_fee_above_cap() fail {
   run(valid([active()], t, 100_001))
 }
 
@@ -343,11 +364,11 @@ test reject_payee_output_without_tag() fail {
   run(with_payee(Output { ..payee, datum: NoDatum }))
 }
 
-test reject_one_output_for_two_streams() fail {
-  let streams = [active(), active()]
+test reject_one_output_for_two_payment_streams() fail {
+  let payment_streams = [active(), active()]
   let pay = amount(active(), t)
   payout_tx(
-    streams,
+    payment_streams,
     [
       payee_output(0, active(), 2 * pay, payee_lovelace),
       continuing(0, active(), t, payee_lovelace),
@@ -365,7 +386,7 @@ test reject_continuing_with_changed_datum() fail {
       Output {
         ..output,
         datum: InlineDatum(
-          StreamDatum {
+          PaymentStreamDatum {
             ..next(active(), t),
             payee: from_verification_key(#"02"),
           },
@@ -389,13 +410,13 @@ test reject_draining_reserve_through_payee() fail {
 }
 
 test reject_ada_payee_above_pay_and_cap() fail {
-  let d = ada_stream(120_000_000)
+  let d = ada_payment_stream(120_000_000)
   let pay = amount(d, t) + 2_000_001
   payout_tx([d], [payee_output(0, d, 0, pay), continuing(0, d, t, pay)], t)
     |> run
 }
 
-test reject_box_paying_fee() fail {
+test reject_escrow_paying_fee() fail {
   run(with_continuing(continuing(0, active(), t, payee_lovelace + 200_000)))
 }
 
@@ -422,9 +443,9 @@ test reject_withdrawal_without_payouts() fail {
   run(Transaction { ..valid([active()], t, 0), redeemers: [] })
 }
 
-test reject_one_stream_paying_from_anothers_reserve() fail {
+test reject_one_payment_stream_paying_from_anothers_reserve() fail {
   let a = active()
-  let b = stream(6_000_000_000)
+  let b = payment_stream(6_000_000_000)
   let at = 75 * day
   let moved = 1_000_000
   payout_tx(
@@ -468,18 +489,18 @@ test attack_payout_swapping_stake() fail {
   )
 }
 
-/// A stream's box over its life: `open` turns false after the final payout.
+/// A payment stream's escrow over its life: `open` turns false after the final payout.
 type Life {
-  datum: StreamDatum,
+  datum: PaymentStreamDatum,
   lovelace: Int,
   now: Int,
   open: Bool,
 }
 
-fn live_box(life: Life) -> Output {
+fn live_escrow(life: Life) -> Output {
   let d = life.datum
   Output {
-    address: stream_address(),
+    address: payment_stream_address(),
     value: assets.from_lovelace(life.lovelace)
       |> assets.add(d.asset.policy, d.asset.name, d.asset.total - d.paid)
       |> assets.add(own, id(0), 1),
@@ -488,12 +509,17 @@ fn live_box(life: Life) -> Output {
   }
 }
 
-fn act(life: Life, redeemer: SpendRedeemer, next: StreamDatum, at: Int) -> Life {
+fn act(
+  life: Life,
+  redeemer: SpendRedeemer,
+  next: PaymentStreamDatum,
+  at: Int,
+) -> Life {
   let after = Life { ..life, datum: next, now: at }
   let tx = Transaction {
     ..placeholder,
-    inputs: [Input { output_reference: ref(0), output: live_box(life) }],
-    outputs: [live_box(after)],
+    inputs: [Input { output_reference: ref(0), output: live_escrow(life) }],
+    outputs: [live_escrow(after)],
     validity_range: interval.between(at, at + 600_000),
     extra_signatories: [fixtures.payer_key],
   }
@@ -517,7 +543,7 @@ fn pay_out(life: Life, at: Int) -> Life {
       }
       let tx = Transaction {
         ..payout_tx([d], [payee, refund], at),
-        inputs: [Input { output_reference: ref(0), output: live_box(life) }],
+        inputs: [Input { output_reference: ref(0), output: live_escrow(life) }],
         mint: assets.from_asset(own, id(0), -1),
       }
       expect run(tx)
@@ -530,8 +556,8 @@ fn pay_out(life: Life, at: Int) -> Life {
         now: at,
       }
       let tx = Transaction {
-        ..payout_tx([d], [payee, live_box(after)], at),
-        inputs: [Input { output_reference: ref(0), output: live_box(life) }],
+        ..payout_tx([d], [payee, live_escrow(after)], at),
+        inputs: [Input { output_reference: ref(0), output: live_escrow(life) }],
       }
       expect run(tx)
       after
@@ -546,12 +572,16 @@ fn resume_at(life: Life, at: Int) -> Life {
   act(
     life,
     Resume,
-    StreamDatum { ..d, paused_at: None, paused_for: d.paused_for + added },
+    PaymentStreamDatum {
+      ..d,
+      paused_at: None,
+      paused_for: d.paused_for + added,
+    },
     at,
   )
 }
 
-fn step(life: Life, action: (Int, Int)) -> Life {
+fn advance(life: Life, action: (Int, Int)) -> Life {
   let (kind, gap) = action
   let at = life.now + gap * day
   if !life.open {
@@ -562,7 +592,7 @@ fn step(life: Life, action: (Int, Int)) -> Life {
         act(
           life,
           Pause,
-          StreamDatum { ..life.datum, paused_at: Some(at + 600_000) },
+          PaymentStreamDatum { ..life.datum, paused_at: Some(at + 600_000) },
           at,
         )
       Some(_) -> life
@@ -597,7 +627,7 @@ test prop_paid_reaches_total(
     actions,
     start,
     fn(action, life) {
-      let after = step(life, action)
+      let after = advance(life, action)
       expect after.datum.paid <= after.datum.asset.total
       after
     },

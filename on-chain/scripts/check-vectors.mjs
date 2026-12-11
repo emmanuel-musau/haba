@@ -20,7 +20,7 @@ const credential = `Constr 0 [B #${"00".repeat(28)}]`;
 const address = `Constr 0 [${credential}, Constr 1 []]`;
 const datum = (c) =>
   `Constr 0 [${credential}, ${address}, ${address}, Constr 1 [], ` +
-  `Constr 0 [B #, B #, I ${c.total}], I ${c.start}, I ${c.end}, I ${c.step}, ` +
+  `Constr 0 [B #, B #, I ${c.total}], I ${c.start}, I ${c.end}, I ${c.pay_period}, ` +
   `${c.paused_at === null ? "Constr 1 []" : `Constr 0 [I ${c.paused_at}]`}, I ${c.paused_for}, I ${c.paid_periods}, I 0]`;
 
 const evaluate = (file, c, withTime) => {
@@ -33,7 +33,7 @@ const evaluate = (file, c, withTime) => {
 
 const functions = {
   earned: [compiled("earned"), true],
-  withdrawable: [compiled("withdrawable"), true],
+  vested: [compiled("vested"), true],
   payout_period: [compiled("payout_period"), true],
   payout_due: [compiled("payout_due"), true],
   reserve_required: [compiled("reserve_required"), false],
