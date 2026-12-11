@@ -7,7 +7,7 @@ import { deserializeAddress, IFetcher, MeshWallet } from "@meshsdk/core";
 
 import { hasBundledBlueprint } from "./blueprint.js";
 import { deploy } from "./deploy.js";
-import { connect } from "./node.js";
+import { connect, topupOnDevnet } from "./node.js";
 import { mintTusdcx, TUSDCX_NAME, tusdcxPolicy } from "./tusdcx.js";
 
 for (const path of ["../.env", ".env.local", ".env"]) {
@@ -28,15 +28,28 @@ export async function freshAddress() {
   return wallet.getChangeAddress();
 }
 
+const newEnv = () => ({
+  network: "preprod" as const,
+  networkId: 0 as const,
+  provider: { kind: "yaci" as const, url: indexerUrl, adminUrl },
+  mnemonic: words(MeshWallet.brew()),
+});
+
+/** A new wallet holding `ada` from the devnet faucet. */
+export async function fundedChain(ada: string) {
+  const chain = await connect(newEnv());
+  const address = await chain.wallet.getChangeAddress();
+  await topupOnDevnet(chain.provider, address, ada);
+  for (let i = 0; (await chain.provider.fetchAddressUTxOs(address)).length === 0; i++) {
+    if (i === 30) throw new Error("The devnet faucet funds did not arrive");
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  return chain;
+}
+
 /** A new wallet with the protocol deployed by it and 100,000 tUSDCx of its own. */
 export async function deployedPayer() {
-  const env = {
-    network: "preprod" as const,
-    networkId: 0 as const,
-    provider: { kind: "yaci" as const, url: indexerUrl, adminUrl },
-    mnemonic: words(MeshWallet.brew()),
-    treasury: await freshAddress(),
-  };
+  const env = { ...newEnv(), treasury: await freshAddress() };
   const { deployment } = await deploy(env, "devnet", { file: join(mkdtempSync(join(tmpdir(), "haba-")), "devnet.json") });
   const chain = await connect(env);
   const payer = await chain.wallet.getChangeAddress();

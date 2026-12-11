@@ -87,6 +87,7 @@ Issues cite these by number.
   - Clock in, clock out: the payee's payment credential, clocked payment streams only (D29)
   - TopUp: payer
   - Cancel: payer, guardian, or the payee's payment credential
+  - `off-chain/src/control.ts` builds each action signed by the wallet's key; clock in and clock out default to a 2-minute range, since the payee loses at most its width (D29)
 - **D9 Payout.** Anyone may submit. The spend handler only checks that the payment stream script's withdrawal is in the transaction. The withdraw handler validates every payment stream input spent with `Payout`, found by its redeemer in the transaction, and needs at least one:
   - the payout is due: `payout_period(lower) > paid_periods` and pay has vested since the last payout, or everything has vested. `payout_period` counts whole payout intervals of accrual time, where the interval is `max(pay_period, 5 days)` (`min_payout_interval_ms`, one epoch on preprod and mainnet)
   - amount = vested − `paid`, so one payout pays everything vested
