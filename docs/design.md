@@ -12,7 +12,7 @@ Haba sends stablecoin pay on Cardano as payment streams. Pay builds up every sec
 | Payment stream ID token | Proves an escrow is a genuine payment stream; burned when the payment stream ends |
 | Payer | Funds the payment stream; can pause, resume, top up and cancel |
 | Guardian | Optional; can pause, resume and cancel |
-| Payee | Any Cardano address; can cancel |
+| Payee | Any Cardano address; can cancel, and clocks in and out of a clocked payment stream (D29) |
 | Payout agent | Stateless script that pays vested pay; anyone can run it and earn the agent fee |
 | Settings | ContractsLibrary settings UTxO holding the fee rate and treasury |
 
@@ -25,6 +25,8 @@ Any role that authorises (payer, guardian, payee) is a `Credential`: a key, a na
 | Payout | Anyone | Pays each payment stream's vested pay to its payee, optionally an agent fee to the payout agent; the last payout burns the ID and returns the reserve |
 | Pause | Payer or guardian | Stops earning from the pause time |
 | Resume | Payer or guardian | Restarts earning; the end moves later by the paused time after the payment stream started |
+| Clock in | Payee | Clocked payment streams only: starts earning, for at most 24 hours (D29) |
+| Clock out | Payee | Clocked payment streams only: stops earning (D29) |
 | Top up | Payer | Adds funds and extends the end |
 | Cancel | Payer, guardian or payee | Pays everything earned to the second to the payee, returns the rest and the reserve to the payer, burns the ID |
 | Deploy | Operator, once per network | Launches settings, publishes the reference script, registers the payment stream stake credential |
@@ -68,8 +70,9 @@ Issues cite these by number.
   - `paused_at: Option<Int>`, `paused_for: Int` (ms)
   - `paid_periods: Int` (payout periods already paid)
   - `paid: Int` (amount of the asset paid out so far)
+  - `kind`: `Continuous` or `Clocked { work_ms, clocked_in_at }` (D29)
   
-  Only `asset.total`, `end`, `paused_at`, `paused_for`, `paid_periods` and `paid` ever change. An escrow always holds `total − paid` of the asset, so for ADA payment streams the reserve is the lovelace beyond that.
+  Only `asset.total`, `end`, `paused_at`, `paused_for`, `paid_periods`, `paid` and a clocked payment stream's `clocked_in_at` ever change. An escrow always holds `total − paid` of the asset, so for ADA payment streams the reserve is the lovelace beyond that.
 - **D5 Earned and vested.** `length = end - start`. `accrual_time(t) = min(t, paused_at ? t) - start - paused_for`, clamped to `[0, length]`.
   - `earned(t)`: `total` when `accrual_time >= length`, otherwise `vested_quantity(total, 0, length, accrual_time)` (ContractsLibrary `vesting/linear`, floors). It rises every second.
   - `vested(t)`: the same with `accrual_time - accrual_time % pay_period` in place of `accrual_time`, so it rises once per pay period.
@@ -78,9 +81,10 @@ Issues cite these by number.
   - Presets: every second (`pay_period = 1000`), weekly, every epoch, and monthly (`length / 12` for 12 periods).
   - Every epoch: `pay_period` is one epoch of the network (5 days on preprod and mainnet) and the payment stream starts at the first epoch boundary after now, so pay vests at each epoch boundary and is paid once per epoch. `epochSchedule` in `off-chain/src/earned.ts` gives `start`, `end` and `pay_period` from the network's slot clock.
   - Equal pay periods drift from calendar dates by up to about two days, and the UI says so.
-- **D7 Time.** The validity range is finite and at most 600,000 ms wide. Payout and Resume read the lower bound; Pause and Cancel read the upper bound. Each choice favours the payee.
+- **D7 Time.** The validity range is finite and at most 600,000 ms wide. Payout and Resume read the lower bound; Pause and Cancel read the upper bound. Each choice favours the payee. A payee's clock in and clock out favour the payer instead (D29).
 - **D8 Roles** use `contracts_library/authorization.is_authorized`, so any role can be a key, a native multisig, a smart wallet or a DAO.
   - Pause, Resume: payer or guardian
+  - Clock in, clock out: the payee's payment credential, clocked payment streams only (D29)
   - TopUp: payer
   - Cancel: payer, guardian, or the payee's payment credential
 - **D9 Payout.** Anyone may submit. The spend handler only checks that the payment stream script's withdrawal is in the transaction. The withdraw handler validates every payment stream input spent with `Payout`, found by its redeemer in the transaction, and needs at least one:
@@ -105,6 +109,16 @@ Issues cite these by number.
 - **D12 Address.** A payment stream escrow address is the payment stream script payment credential plus any stake credential the payer chooses at create, usually their own, or none. The contract does not check the stake part at create, and continuing outputs keep the exact address.
 - **D13 Registration.** Each payment stream script version's stake credential is registered once at deploy. The publish handler allows that, and deregistration only in a transaction that burns the settings NFT, which only the settings Close by `apply_auth` can do. Nothing else. Registration uses the Conway certificate with a deposit (Mesh `registerStakeCertificate`), which needs the script witness; the legacy certificate without a deposit skips the script in Conway and is removed in Dijkstra. Deploy publishes each payment stream script version once as a reference script at a native `sig` script of the deployer's key (D28). `retire` (`off-chain/src/deploy.ts`) closes the settings and deregisters every version's credential in one transaction, since after the burn none can be deregistered, then reclaims every reference script in a second, returning all the deposits. After it, no payment stream can be created, and payouts of payment streams still open stop until anyone registers the credentials again; cancels still work.
 - **D14 One asset per create transaction.** A batch of payment streams shares one asset.
+- **D29 Clocked payment streams** (#46, cut-if-late; the app side is #47). A payment stream that earns only while its payee is clocked in.
+  - `kind` in the datum is `Continuous` (every payment stream so far) or `Clocked { work_ms, clocked_in_at: Option<Int> }`, fixed at create. `total` pays for `work_ms` of work, so the hourly rate is `total / work_ms × 3,600,000`.
+  - `start` and `end` are the dates the payee may clock in between. `pay_period` is 1000, so `vested` equals `earned`.
+  - Create leaves it clocked out: `paused_at = start`, `paused_for = 0`, `clocked_in_at = None`.
+  - Clock in is Resume and clock out is Pause, signed by the payee's payment credential; clock in also sets `clocked_in_at`, clock out clears it. The payer and guardian can still pause, which clocks the payee out.
+  - Time favours the payer, since the payee picks the validity range: clock in reads the upper bound and clock out the lower bound, so the payee never gains time and loses at most the range's width (D7).
+  - `accrual_time` is the worked time: D5's formula with the open session ending at `min(t, clocked_in_at + 24 h, end)`, clamped to `[0, work_ms]`. A session left open stops counting after 24 hours; the next clock in or clock out records it as ended there.
+  - Clock in needs `start <= lower bound` and `upper bound < end`, and either no open session or one past its 24 hours.
+  - Payouts keep D9 and D10 with real time in place of accrual time: `payout_period(t) = (min(t, end) - start) / payout_interval`, so the payout agent pays the worked time every 5 days and the reserve formula is unchanged. A payout at or after `end` is the last: it pays what was earned, returns the unearned funds and the reserve to `refund_to`, and burns the ID.
+  - Cancel splits as D9. TopUp does not apply to clocked payment streams.
 
 - **D21 Vested pay is final.** No action lowers `vested(t) - paid` or `earned(t) - paid` at the action's own time. A pause or a top-up changes only the future, and a cancel pays at least everything vested.
 - **D22 Agent fee** (cut-if-late). A payout may pay its payout agent up to `AGENT_FEE_LOVELACE` from each payment stream's own reserve, in any output or toward the network fee. The contract cannot tell an agent fee output from the payout agent's change, so it limits the amount, not the output.
@@ -141,10 +155,11 @@ Issues cite these by number.
 
 ## Scope
 **Cut order if late:**
-1. TopUp (#5 part, #15 part)
-2. Agent fee (D22)
-3. Payslip export (#22 part)
-4. CSV payroll run (#21 part)
-5. Protocol fee (D11)
+1. Clocked payment streams (D29, #46)
+2. TopUp (#5 part, #15 part)
+3. Agent fee (D22)
+4. Payslip export (#22 part)
+5. CSV payroll run (#21 part)
+6. Protocol fee (D11)
 
 **Never cut:** pause and resume, cancel split, batch payout, automatic payout, tests, preprod deployment.
