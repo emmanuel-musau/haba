@@ -3,11 +3,11 @@ use aiken/collection/pairs
 use cardano/address.{Script}
 use cardano/assets.{PolicyId}
 use cardano/transaction.{InlineDatum, Output, Spend, Transaction}
-use rillpay/constants.{agent_fee_lovelace, max_output_lovelace}
-use rillpay/context.{bounds}
-use rillpay/earned.{payout_due, payout_period, vested}
-use rillpay/escrow.{continuing, holds, id_of, is_ada, tagged}
-use rillpay/types.{PaymentStreamDatum, Payout}
+use haba/constants.{agent_fee_lovelace, max_output_lovelace}
+use haba/context.{bounds}
+use haba/earned.{payout_due, payout_period, vested}
+use haba/escrow.{continuing, holds, id_of, is_ada, tagged}
+use haba/types.{PaymentStreamDatum, Payout}
 
 /// A batched payout: every payment stream escrow spent with `Payout` pays its vested pay,
 /// and each escrow loses no more lovelace than its own outputs receive plus its agent fee.

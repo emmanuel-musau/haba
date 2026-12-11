@@ -29,7 +29,7 @@ describe.runIf(indexerUrl !== "" && hasBundledBlueprint())("deploy on a Yaci dev
       mnemonic: Array.isArray(brewed) ? brewed : String(brewed).split(" "),
       treasury: await treasuryWallet.getChangeAddress(),
     };
-    const file = join(mkdtempSync(join(tmpdir(), "rillpay-deploy-")), "devnet.json");
+    const file = join(mkdtempSync(join(tmpdir(), "haba-deploy-")), "devnet.json");
 
     const first = await deploy(env, "devnet", { file });
     expect(first.changed).toBe(true);

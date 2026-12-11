@@ -1,7 +1,7 @@
 {
-  "name": "rillpay-off-chain",
+  "name": "haba-off-chain",
   "version": "0.0.0",
-  "description": "Off-chain GiftCard bindings for rillpay — importable as a library",
+  "description": "Off-chain GiftCard bindings for haba — importable as a library",
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",

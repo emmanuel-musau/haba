@@ -52,7 +52,7 @@ const datum: PaymentStreamDatum = {
 
 describe.runIf(bundledBlueprint !== null)("datum codecs", () => {
   it("round-trips a payment stream datum that matches the blueprint", () => {
-    expect(matches(paymentStreamDatumToData(datum), "rillpay/types/PaymentStreamDatum")).toBe(true);
+    expect(matches(paymentStreamDatumToData(datum), "haba/types/PaymentStreamDatum")).toBe(true);
     expect(decodePaymentStreamDatum(encodePaymentStreamDatum(datum), 0)).toEqual(datum);
     const ada = { ...datum, guardian: null, pausedAt: null, asset: { policy: "", name: "", total: 1n } };
     expect(decodePaymentStreamDatum(encodePaymentStreamDatum(ada), 0)).toEqual(ada);
@@ -64,12 +64,12 @@ describe.runIf(bundledBlueprint !== null)("datum codecs", () => {
 
   it("round-trips the redeemers", () => {
     for (const r of ["Pause", "Resume", "TopUp", "Cancel", "Payout"] as const) {
-      expect(matches(spendRedeemerToData(r), "rillpay/types/SpendRedeemer")).toBe(true);
+      expect(matches(spendRedeemerToData(r), "haba/types/SpendRedeemer")).toBe(true);
       expect(spendRedeemerFromData(spendRedeemerToData(r))).toBe(r);
     }
     const create = { type: "Create", seed: { txHash: "ab".repeat(32), outputIndex: 3 } } as const;
     for (const r of [create, { type: "Close" } as const]) {
-      expect(matches(mintRedeemerToData(r), "rillpay/types/MintRedeemer")).toBe(true);
+      expect(matches(mintRedeemerToData(r), "haba/types/MintRedeemer")).toBe(true);
       expect(mintRedeemerFromData(mintRedeemerToData(r))).toEqual(r);
     }
   });

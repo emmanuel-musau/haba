@@ -4,12 +4,12 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const dir = mkdtempSync(join(tmpdir(), "rillpay-vectors-"));
+const dir = mkdtempSync(join(tmpdir(), "haba-vectors-"));
 const { cases } = JSON.parse(readFileSync("test-vectors/earned.json", "utf8"));
 
 const compiled = (name) => {
   const file = join(dir, `${name}.hex`);
-  const exported = execFileSync("aiken", ["export", "-m", "rillpay/earned", "-n", name], {
+  const exported = execFileSync("aiken", ["export", "-m", "haba/earned", "-n", name], {
     stdio: ["ignore", "pipe", "ignore"],
   });
   writeFileSync(file, JSON.parse(exported).compiledCode);

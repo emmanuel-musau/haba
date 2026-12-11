@@ -10,13 +10,13 @@ use cardano/transaction.{
   placeholder,
 }
 use contracts_library/vesting/types.{VestedAsset} as vesting_types
-use rillpay/earned.{earned, payout_due, payout_period, reserve_required, vested}
-use rillpay/fixtures.{
+use haba/earned.{earned, payout_due, payout_period, reserve_required, vested}
+use haba/fixtures.{
   ada_payment_stream, escrow, month, own, payment_stream, payment_stream_address,
 }
-use rillpay/payout.{validate}
-use rillpay/spend
-use rillpay/types.{Pause, PaymentStreamDatum, Payout, Resume, SpendRedeemer}
+use haba/payout.{validate}
+use haba/spend
+use haba/types.{Pause, PaymentStreamDatum, Payout, Resume, SpendRedeemer}
 
 const day = 86_400_000
 

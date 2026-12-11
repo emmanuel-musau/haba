@@ -2,7 +2,7 @@ use aiken/interval.{Finite, Interval, IntervalBound}
 use cardano/address.{Credential}
 use cardano/transaction.{Transaction}
 use contracts_library/authorization.{is_authorized}
-use rillpay/constants.{max_validity_ms}
+use haba/constants.{max_validity_ms}
 
 /// The lower and upper bounds of a finite validity range at most `max_validity_ms` wide.
 pub fn bounds(tx: Transaction) -> (Int, Int) {

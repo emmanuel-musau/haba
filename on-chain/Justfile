@@ -1,5 +1,5 @@
 # On-chain component (Aiken)
-# Part of rillpay
+# Part of haba
 
 build:
     @aiken build

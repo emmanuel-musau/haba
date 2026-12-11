@@ -3,8 +3,8 @@ use aiken/collection/list
 use cardano/assets.{AssetName, Assets, PolicyId}
 use cardano/transaction.{InlineDatum, Output, Transaction}
 use contracts_library/vesting/types.{VestedAsset} as vesting_types
-use rillpay/earned.{reserve_required}
-use rillpay/types.{PaymentStreamDatum}
+use haba/earned.{reserve_required}
+use haba/types.{PaymentStreamDatum}
 
 pub fn is_ada(asset: VestedAsset) -> Bool {
   asset.policy == assets.ada_policy_id && asset.name == assets.ada_asset_name

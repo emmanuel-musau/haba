@@ -1,7 +1,7 @@
-// Writes the integer constants of lib/rillpay/constants.ak to ../blueprint/constants.json.
+// Writes the integer constants of lib/haba/constants.ak to ../blueprint/constants.json.
 import { readFileSync, writeFileSync } from "node:fs";
 
-const source = readFileSync("lib/rillpay/constants.ak", "utf8");
+const source = readFileSync("lib/haba/constants.ak", "utf8");
 const constants = {};
 for (const line of source.split("\n")) {
   if (!line.startsWith("pub const ")) continue;

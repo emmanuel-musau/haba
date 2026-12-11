@@ -7,7 +7,7 @@ import { readDeployment, readHistory } from "./deploy.js";
 
 describe("readDeployment", () => {
   it("upgrades a format 1 record and records the upgrade", () => {
-    const file = join(mkdtempSync(join(tmpdir(), "rillpay-deploy-")), "devnet.json");
+    const file = join(mkdtempSync(join(tmpdir(), "haba-deploy-")), "devnet.json");
     const versions = [{ version: 1, scriptHash: "ab", rewardAddress: "stake_test1", registered: true }];
     writeFileSync(file, JSON.stringify({ format: 1, network: "devnet", streams: versions, current: 1 }));
 

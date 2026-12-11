@@ -2,11 +2,11 @@ use cardano/address.{Credential, Script}
 use cardano/assets.{AssetName, PolicyId}
 use cardano/certificate.{Certificate}
 use cardano/transaction.{OutputReference, Transaction}
-use rillpay/mint
-use rillpay/payout
-use rillpay/publish
-use rillpay/spend
-use rillpay/types.{
+use haba/mint
+use haba/payout
+use haba/publish
+use haba/spend
+use haba/types.{
   Close, Create, MintRedeemer, PaymentStreamDatum, SpendRedeemer,
 }
 

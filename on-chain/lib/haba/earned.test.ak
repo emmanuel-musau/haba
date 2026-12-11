@@ -3,8 +3,8 @@ use aiken/math
 use aiken/option
 use cardano/address.{VerificationKey, from_verification_key}
 use contracts_library/vesting/types.{VestedAsset} as vesting_types
-use rillpay/earned.{earned, vested}
-use rillpay/types.{PaymentStreamDatum}
+use haba/earned.{earned, vested}
+use haba/types.{PaymentStreamDatum}
 
 const key = #"00000000000000000000000000000000000000000000000000000000"
 
