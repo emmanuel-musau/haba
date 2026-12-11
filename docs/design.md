@@ -24,7 +24,7 @@ Any role that authorises (payer, guardian, payee) is a `Credential`: a key, a na
 | Create | Payer | Locks funds and reserve in one box per stream, mints each stream ID, pays the protocol fee |
 | Payout | Anyone | Pays each stream's unlocked pay to its payee, optionally a tip to the submitter; the last payout burns the ID and returns the reserve |
 | Pause | Payer or guardian | Stops earning from the pause time |
-| Resume | Payer or guardian | Restarts earning; the end moves later by the pause length |
+| Resume | Payer or guardian | Restarts earning; the end moves later by the paused time after the stream started |
 | Top up | Payer | Adds funds and extends the end |
 | Cancel | Payer, guardian or payee | Pays everything earned to the second to the payee, returns the rest and the reserve to the payer, burns the ID |
 | Deploy | Operator, once per network | Launches settings, publishes the reference script, registers the stream stake credential |
@@ -93,6 +93,7 @@ Issues cite these by number.
   - Each box holds at least `reserve_required` lovelace beyond any streamed ADA: `MIN_RESERVE` plus `(MAX_OUTPUT_LOVELACE + TIP_LOVELACE)` for each payout it can still make, `length / interval + 1 − paid_periods`. Every payout of the stream's life is funded at create, and what is left returns to `refund_to`.
   - In a transaction, lovelace leaving stream boxes ≤ lovelace in the payee, refund and tip outputs. Boxes never pay the network fee: the submitter does, and the tip repays a payout's submitter.
   - Each payee output holds at most `MAX_OUTPUT_LOVELACE` beyond the pay itself, so the cap limits the ADA carried with a token payout, and an ADA stream can still pay any amount.
+  - Cancel follows the same rules: the payee output and the refund output both carry the stream ID as their inline datum, the payee output holds at most `MAX_OUTPUT_LOVELACE` beyond any ADA pay, and the two outputs together hold at least the box's lovelace.
   - The constants live in one module. Starting values: `MIN_RESERVE` 5 ADA, `MAX_OUTPUT_LOVELACE` 2 ADA; #18 measures and sets the final ones.
   - Example reserves: monthly over a year, 13 payouts, 32.3 ADA; per-second over 30 days, 5 payouts, 15.5 ADA; weekly or per-second over a year, 53 payouts, 116.3 ADA.
 - **D11 Protocol fee.**
