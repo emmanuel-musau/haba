@@ -1,14 +1,12 @@
-use aiken/collection/dict
-use aiken/collection/list
 use aiken/collection/pairs
 use aiken/math
 use cardano/address.{Script}
-use cardano/assets.{AssetName, PolicyId}
+use cardano/assets.{PolicyId}
 use cardano/transaction.{
   InlineDatum, Input, Output, OutputReference, Transaction, find_input,
 }
 use contracts_library/vesting/types.{VestedAsset} as vesting_types
-use rillpay/box.{holds, is_ada}
+use rillpay/box.{continuing, holds, id_of, is_ada, tagged}
 use rillpay/constants.{max_output_lovelace}
 use rillpay/context.{authorized, bounds}
 use rillpay/earned.{earned, withdrawable}
@@ -73,32 +71,13 @@ fn payer_or_guardian(tx: Transaction, datum: StreamDatum) -> Bool {
   }
 }
 
-fn own_id(box: Output, own: PolicyId) -> AssetName {
-  expect [Pair(id, 1)] = dict.to_pairs(assets.tokens(box.value, own))
-  id
-}
-
-fn continuing(
-  tx: Transaction,
-  box: Output,
-  own: PolicyId,
-  id: AssetName,
-) -> Output {
-  expect [output] = list.filter(
-    tx.outputs,
-    fn(output) { assets.quantity_of(output.value, own, id) > 0 },
-  )
-  expect output.address == box.address && output.reference_script == None
-  output
-}
-
 fn unchanged_box(
   tx: Transaction,
   box: Output,
   own: PolicyId,
   datum: StreamDatum,
 ) -> Bool {
-  let output = continuing(tx, box, own, own_id(box, own))
+  let output = continuing(tx, box, own, id_of(box, own))
   output.value == box.value && output.datum == InlineDatum(datum)
 }
 
@@ -109,7 +88,7 @@ fn top_up(
   datum: StreamDatum,
 ) -> Bool {
   let (lower, upper) = bounds(tx)
-  let id = own_id(box, own)
+  let id = id_of(box, own)
   let output = continuing(tx, box, own, id)
   expect InlineDatum(data) = output.datum
   expect new: StreamDatum = data
@@ -141,7 +120,7 @@ fn cancel(
   datum: StreamDatum,
 ) -> Bool {
   let (_, upper) = bounds(tx)
-  let id = own_id(box, own)
+  let id = id_of(box, own)
   let VestedAsset { policy, name, total } = datum.asset
   let owed = earned(datum, upper) - datum.paid
   let owed_lovelace = if is_ada(datum.asset) {
@@ -149,10 +128,7 @@ fn cancel(
   } else {
     0
   }
-  let tagged = list.filter(
-    tx.outputs,
-    fn(output) { output.datum == InlineDatum(id) },
-  )
+  let tagged = tagged(tx, id)
   let refunded = fn(refund: Output, payee_lovelace: Int) {
     and {
       refund.address == datum.refund_to,
