@@ -121,7 +121,7 @@ export function getBundledValidators(): GiftCardValidators {
 
 /**
  * Where the contract reads the chain and sends transactions. Every Mesh
- * provider (BlockfrostProvider, YaciProvider, ...) is both.
+ * provider (KoiosProvider, YaciProvider, ...) is both.
  */
 export type GiftCardProvider = IFetcher & ISubmitter;
 

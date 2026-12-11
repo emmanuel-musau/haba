@@ -116,7 +116,7 @@ Issues cite these by number.
 ### Off-chain and app
 - **D15 Providers.**
   - Devnet: Yaci DevKit.
-  - Preprod: Koios through Mesh `KoiosProvider` (`@meshsdk/provider` 2.0.1); a Koios token is optional.
+  - Preprod: Koios through Mesh `KoiosProvider` (`@meshsdk/core` 2.0.1, which ships `@meshsdk/provider` 1.9.2); a Koios token is optional.
   - No Blockfrost: its preview network closes 15 Dec 2026, preprod 30 Dec 2026 and mainnet 31 Jan 2027.
 - **D16 No database and no server.** Reads come from Koios: `credential_utxos`, `address_utxos`, `asset_utxos`, `asset_txs`, `tx_info`, `tx_metadata`. A stream label is CIP-20 metadata on the create transaction.
 - **D17 One earned implementation off-chain** (`off-chain/src/earned.ts`), used by the keeper and the app, checked against the Aiken test vectors.
