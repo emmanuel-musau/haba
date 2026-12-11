@@ -23,9 +23,10 @@ Technical execution, innovation, completion, security, and use of the required t
 | Milestone | Due (EAT) | Issues |
 |---|---|---|
 | M1 Contract | Fri 11 Dec, 18:00 | #1 to #8 |
-| M2 Transactions | Sat 12 Dec, 12:00 | #9 to #18 |
+| M2 Transactions | Sat 12 Dec, 12:00 | #9 to #18, #46 |
 | M3 App | Sun 13 Dec, 10:00 | #19 to #24 |
 | M4 Ship | Sun 13 Dec, 19:00 | #25 to #28 |
 | M5 Pitch | Tue 15 Dec | #29 |
+| M6 Post-hackathon | after the hackathon | #47 |
 
 The pitch session time on 15 Dec is not yet announced; M5's due time is a placeholder.
