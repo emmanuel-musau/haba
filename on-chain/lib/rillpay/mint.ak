@@ -3,11 +3,12 @@ use aiken/collection/list
 use cardano/address.{Script}
 use cardano/assets.{AssetName, PolicyId}
 use cardano/transaction.{InlineDatum, Output, OutputReference, Transaction}
-use contracts_library/authorization.{is_authorized}
 use contracts_library/settings/utils.{get_settings_datum}
 use contracts_library/vesting/types.{VestedAsset} as vesting_types
+use rillpay/box.{holds}
 use rillpay/constants.{max_fee_bps}
-use rillpay/earned.{datum_well_formed, reserve_required, stream_id}
+use rillpay/context.{authorized}
+use rillpay/earned.{datum_well_formed, stream_id}
 use rillpay/types.{FeeConfig, StreamDatum}
 
 /// A create: one funded, well-formed box per minted stream ID, one asset, and the protocol fee.
@@ -83,25 +84,15 @@ fn new_stream(
     fn(output) { assets.quantity_of(output.value, own_policy, id) > 0 },
   )
   expect datum: StreamDatum = data
-  let VestedAsset { policy, name, total } = datum.asset
-  let token = assets.from_asset(own_policy, id, 1)
-  let streamed_lovelace = if policy == assets.ada_policy_id && name == assets.ada_asset_name {
-    total
-  } else {
-    0
-  }
   expect and {
       address.payment_credential == Script(own_policy),
       datum_well_formed(datum),
-      is_authorized(datum.payer, tx.extra_signatories, tx.withdrawals),
+      authorized(tx, datum.payer),
       datum.paused_at == None,
       datum.paused_for == 0,
       datum.paid_periods == 0,
-      assets.without_lovelace(value) == assets.merge(
-        token,
-        assets.from_asset(policy, name, total - streamed_lovelace),
-      ),
-      assets.lovelace_of(value) >= reserve_required(datum) + streamed_lovelace,
+      datum.paid == 0,
+      holds(value, own_policy, id, datum),
     }
   datum.asset
 }

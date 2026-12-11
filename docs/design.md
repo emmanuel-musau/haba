@@ -67,8 +67,9 @@ Issues cite these by number.
   - `start: Int`, `end: Int`, `step: Int` (POSIX ms)
   - `paused_at: Option<Int>`, `paused_for: Int` (ms)
   - `paid_periods: Int` (payout periods already paid)
+  - `paid: Int` (amount of the asset paid out so far)
   
-  Only `asset.total`, `end`, `paused_at`, `paused_for` and `paid_periods` ever change.
+  Only `asset.total`, `end`, `paused_at`, `paused_for`, `paid_periods` and `paid` ever change. A box always holds `total − paid` of the asset, so for ADA streams the reserve is the lovelace beyond that.
 - **D5 Earned and withdrawable.** `length = end - start`. `active(t) = min(t, paused_at ? t) - start - paused_for`, clamped to `[0, length]`.
   - `earned(t)`: `total` when `active >= length`, otherwise `vested_quantity(total, 0, length, active)` (ContractsLibrary `vesting/linear`, floors). It rises every second.
   - `withdrawable(t)`: the same with `active - active % step` in place of `active`, so it rises once per step.
@@ -83,8 +84,8 @@ Issues cite these by number.
   - Cancel: payer, guardian, or the payee's payment credential
 - **D9 Payout.** Anyone may submit. The spend handler only checks that the stream script's withdrawal is in the transaction. The withdraw handler validates every stream input spent with `Payout`:
   - the payout is due: `payout_period(lower) > paid_periods`, or everything has unlocked. `payout_period` counts whole payout intervals of active time, where the interval is `max(step, 1 week)`
-  - amount = withdrawable − paid, where paid = `total` − asset left in the box, so one payout pays everything unlocked
-  - the continuing datum sets `paid_periods = payout_period(lower)`
+  - amount = withdrawable − `paid`, so one payout pays everything unlocked
+  - the continuing datum sets `paid_periods = payout_period(lower)` and adds the amount to `paid`
   - one payee output per stream, with an inline datum equal to the stream ID (stops double satisfaction)
   - the continuing output has the same address, datum and token, and the rest of the asset
   - when nothing is left: no continuing output, the token is burned and the reserve goes to `refund_to`

@@ -38,6 +38,7 @@ fn scenario(unit: Int, step: Option<Int>) -> Fuzzer<(StreamDatum, Int, Int)> {
         paused_at: option.map(paused_at, fn(p) { p * unit }),
         paused_for: paused_for * unit,
         paid_periods: 0,
+        paid: 0,
       },
       t1 * unit,
       t2 * unit,
