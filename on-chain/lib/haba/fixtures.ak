@@ -2,8 +2,8 @@ use cardano/address.{Address, Script, VerificationKey, from_verification_key}
 use cardano/assets.{AssetName}
 use cardano/transaction.{InlineDatum, Output}
 use contracts_library/vesting/types.{VestedAsset} as vesting_types
-use rillpay/earned.{reserve_required}
-use rillpay/types.{PaymentStreamDatum}
+use haba/earned.{reserve_required}
+use haba/types.{PaymentStreamDatum}
 
 pub const own = #"11111111111111111111111111111111111111111111111111111111"
 

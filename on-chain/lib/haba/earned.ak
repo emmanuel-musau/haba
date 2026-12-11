@@ -3,10 +3,10 @@ use aiken/crypto.{Blake2b_256, Hash, blake2b_256}
 use aiken/math
 use cardano/transaction.{OutputReference}
 use contracts_library/vesting/linear.{bundle_well_formed, vested_quantity}
-use rillpay/constants.{
+use haba/constants.{
   agent_fee_lovelace, max_output_lovelace, min_payout_interval_ms, min_reserve,
 }
-use rillpay/types.{PaymentStreamDatum}
+use haba/types.{PaymentStreamDatum}
 
 /// Milliseconds the payment stream has run by `t`, excluding pauses, within `[0, end - start]`.
 pub fn accrual_time(datum: PaymentStreamDatum, t: Int) -> Int {

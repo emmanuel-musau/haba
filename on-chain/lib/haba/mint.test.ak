@@ -7,13 +7,13 @@ use cardano/transaction.{
 }
 use contracts_library/settings/types.{SettingsDatum} as settings_types
 use contracts_library/vesting/types.{VestedAsset} as vesting_types
-use rillpay/earned.{payment_stream_id}
-use rillpay/fixtures.{
+use haba/earned.{payment_stream_id}
+use haba/fixtures.{
   ada_payment_stream, month, own, payer_key, payment_stream, settings_name,
   settings_policy, tusd,
 }
-use rillpay/mint.{close, create}
-use rillpay/types.{FeeConfig, PaymentStreamDatum}
+use haba/mint.{close, create}
+use haba/types.{FeeConfig, PaymentStreamDatum}
 
 const seed = OutputReference { transaction_id: #"55", output_index: 0 }
 

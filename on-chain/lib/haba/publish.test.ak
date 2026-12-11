@@ -9,8 +9,8 @@ use cardano/certificate.{
   UnregisterDelegateRepresentative, UpdateDelegateRepresentative,
 }
 use cardano/transaction.{Transaction, placeholder}
-use rillpay/fixtures.{own, settings_name, settings_policy, tusd}
-use rillpay/publish
+use haba/fixtures.{own, settings_name, settings_policy, tusd}
+use haba/publish
 
 const pool = #"55555555555555555555555555555555555555555555555555555555"
 

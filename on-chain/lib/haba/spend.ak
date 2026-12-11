@@ -6,11 +6,11 @@ use cardano/transaction.{
   InlineDatum, Input, Output, OutputReference, Transaction, find_input,
 }
 use contracts_library/vesting/types.{VestedAsset} as vesting_types
-use rillpay/constants.{max_output_lovelace}
-use rillpay/context.{authorized, bounds}
-use rillpay/earned.{earned, vested}
-use rillpay/escrow.{continuing, holds, id_of, is_ada, tagged}
-use rillpay/types.{
+use haba/constants.{max_output_lovelace}
+use haba/context.{authorized, bounds}
+use haba/earned.{earned, vested}
+use haba/escrow.{continuing, holds, id_of, is_ada, tagged}
+use haba/types.{
   Cancel, Pause, PaymentStreamDatum, Payout, Resume, SpendRedeemer, TopUp,
 }
 

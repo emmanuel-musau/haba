@@ -1,6 +1,6 @@
 # Protocol specification
 
-This folder holds the **specification** of rillpay: what the protocol
+This folder holds the **specification** of haba: what the protocol
 does and why it is safe, written as plain text (Markdown) for people to read.
 Nothing in it is executed or built.
 

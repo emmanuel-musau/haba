@@ -17,7 +17,7 @@ Facts the design and pitch rely on, with where each was checked. Dates are when 
 The library's vesting `Cancel` only recovers funds after `recovery_time`; it cannot stop a schedule early, so pause and the cancel split are new.
 
 ## Cardano patterns borrowed
-| Rillpay | Cardano | Source |
+| Haba | Cardano | Source |
 |---|---|---|
 | Pay vests each period (D5, D6) | Rewards paid at each epoch boundary | `cardano-ledger` docs, `reward-calculation/HowRewardCalculationWorks.md` |
 | Automatic payout (D23) | Rewards credited without a claim; withdrawn at will | same |

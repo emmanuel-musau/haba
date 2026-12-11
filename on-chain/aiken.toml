@@ -1,12 +1,12 @@
-name = "rillpay/on-chain"
+name = "haba/on-chain"
 version = "0.0.0"
 compiler = "v1.1.24"
 plutus = "v3"
 license = "Apache-2.0"
-description = "On-chain validators for rillpay"
+description = "On-chain validators for haba"
 
 [repository]
-user = "rillpay"
+user = "haba"
 project = "on-chain"
 platform = "github"
 
