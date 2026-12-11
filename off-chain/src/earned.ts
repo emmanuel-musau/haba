@@ -10,7 +10,8 @@ type Schedule = Pick<
   asset: { total: bigint };
 };
 
-const constant = (name: string): bigint => {
+/** A protocol constant from `blueprint/constants.json`, which the on-chain build writes from `constants.ak`. */
+export const constant = (name: string): bigint => {
   const value = bundledConstants?.[name];
   if (value === undefined) throw new Error(`Constant ${name} missing: run the on-chain build`);
   return BigInt(value);
