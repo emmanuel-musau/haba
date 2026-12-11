@@ -6,23 +6,23 @@ use cardano/transaction.{
   InlineDatum, Input, Output, OutputReference, Transaction, find_input,
 }
 use contracts_library/vesting/types.{VestedAsset} as vesting_types
-use rillpay/box.{continuing, holds, id_of, is_ada, tagged}
 use rillpay/constants.{max_output_lovelace}
 use rillpay/context.{authorized, bounds}
-use rillpay/earned.{earned, withdrawable}
+use rillpay/earned.{earned, vested}
+use rillpay/escrow.{continuing, holds, id_of, is_ada, tagged}
 use rillpay/types.{
-  Cancel, Pause, Payout, Resume, SpendRedeemer, StreamDatum, TopUp,
+  Cancel, Pause, PaymentStreamDatum, Payout, Resume, SpendRedeemer, TopUp,
 }
 
-/// A stream box spent with `redeemer`.
+/// A payment stream escrow spent with `redeemer`.
 pub fn validate(
   tx: Transaction,
   own_ref: OutputReference,
-  datum: StreamDatum,
+  datum: PaymentStreamDatum,
   redeemer: SpendRedeemer,
 ) -> Bool {
-  expect Some(Input { output: box, .. }) = find_input(tx.inputs, own_ref)
-  expect Script(own) = box.address.payment_credential
+  expect Some(Input { output: escrow, .. }) = find_input(tx.inputs, own_ref)
+  expect Script(own) = escrow.address.payment_credential
   when redeemer is {
     Payout -> pairs.has_key(tx.withdrawals, Script(own))
     Pause -> {
@@ -30,11 +30,11 @@ pub fn validate(
       and {
         payer_or_guardian(tx, datum),
         datum.paused_at == None,
-        unchanged_box(
+        unchanged_escrow(
           tx,
-          box,
+          escrow,
           own,
-          StreamDatum { ..datum, paused_at: Some(upper) },
+          PaymentStreamDatum { ..datum, paused_at: Some(upper) },
         ),
       }
     }
@@ -44,11 +44,11 @@ pub fn validate(
       and {
         payer_or_guardian(tx, datum),
         lower >= paused_at,
-        unchanged_box(
+        unchanged_escrow(
           tx,
-          box,
+          escrow,
           own,
-          StreamDatum {
+          PaymentStreamDatum {
             ..datum,
             paused_at: None,
             paused_for: datum.paused_for + math.max(
@@ -59,48 +59,45 @@ pub fn validate(
         ),
       }
     }
-    TopUp -> top_up(tx, box, own, datum)
-    Cancel -> cancel(tx, box, own, datum)
+    TopUp -> top_up(tx, escrow, own, datum)
+    Cancel -> cancel(tx, escrow, own, datum)
   }
 }
 
-fn payer_or_guardian(tx: Transaction, datum: StreamDatum) -> Bool {
+fn payer_or_guardian(tx: Transaction, datum: PaymentStreamDatum) -> Bool {
   authorized(tx, datum.payer) || when datum.guardian is {
     Some(guardian) -> authorized(tx, guardian)
     None -> False
   }
 }
 
-fn unchanged_box(
+fn unchanged_escrow(
   tx: Transaction,
-  box: Output,
+  escrow: Output,
   own: PolicyId,
-  datum: StreamDatum,
+  datum: PaymentStreamDatum,
 ) -> Bool {
-  let output = continuing(tx, box, own, id_of(box, own))
-  output.value == box.value && output.datum == InlineDatum(datum)
+  let output = continuing(tx, escrow, own, id_of(escrow, own))
+  output.value == escrow.value && output.datum == InlineDatum(datum)
 }
 
 fn top_up(
   tx: Transaction,
-  box: Output,
+  escrow: Output,
   own: PolicyId,
-  datum: StreamDatum,
+  datum: PaymentStreamDatum,
 ) -> Bool {
   let (lower, upper) = bounds(tx)
-  let id = id_of(box, own)
-  let output = continuing(tx, box, own, id)
+  let id = id_of(escrow, own)
+  let output = continuing(tx, escrow, own, id)
   expect InlineDatum(data) = output.datum
-  expect new: StreamDatum = data
+  expect new: PaymentStreamDatum = data
   let not_lower = fn(t) {
-    earned(new, t) >= earned(datum, t) && withdrawable(new, t) >= withdrawable(
-      datum,
-      t,
-    )
+    earned(new, t) >= earned(datum, t) && vested(new, t) >= vested(datum, t)
   }
   and {
     authorized(tx, datum.payer),
-    new == StreamDatum {
+    new == PaymentStreamDatum {
       ..datum,
       asset: VestedAsset { ..datum.asset, total: new.asset.total },
       end: new.end,
@@ -115,12 +112,12 @@ fn top_up(
 
 fn cancel(
   tx: Transaction,
-  box: Output,
+  escrow: Output,
   own: PolicyId,
-  datum: StreamDatum,
+  datum: PaymentStreamDatum,
 ) -> Bool {
   let (_, upper) = bounds(tx)
-  let id = id_of(box, own)
+  let id = id_of(escrow, own)
   let VestedAsset { policy, name, total } = datum.asset
   let owed = earned(datum, upper) - datum.paid
   let owed_lovelace = if is_ada(datum.asset) {
@@ -134,7 +131,7 @@ fn cancel(
       refund.address == datum.refund_to,
       assets.quantity_of(refund.value, policy, name) >= total - datum.paid - owed,
       assets.lovelace_of(refund.value) + payee_lovelace >= assets.lovelace_of(
-        box.value,
+        escrow.value,
       ),
     }
   }

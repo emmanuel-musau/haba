@@ -13,8 +13,8 @@ import {
 
 export type Credential = { type: "key" | "script"; hash: string };
 
-/** A stream's terms, as held in its box's inline datum. Addresses are bech32; times are POSIX ms. */
-export type StreamDatum = {
+/** A payment stream's terms, as held in its escrow's inline datum. Addresses are bech32; times are POSIX ms. */
+export type PaymentStreamDatum = {
   payer: Credential;
   refundTo: string;
   payee: string;
@@ -22,7 +22,7 @@ export type StreamDatum = {
   asset: { policy: string; name: string; total: bigint };
   start: bigint;
   end: bigint;
-  step: bigint;
+  payPeriod: bigint;
   pausedAt: bigint | null;
   pausedFor: bigint;
   paidPeriods: bigint;
@@ -92,7 +92,7 @@ const address = (bech32: string): PlutusData => {
 
 const fromAddress = (json: Json, networkId: number): string => serializeAddressObj(json, networkId);
 
-export function streamDatumToData(d: StreamDatum): PlutusData {
+export function paymentStreamDatumToData(d: PaymentStreamDatum): PlutusData {
   return conStr(0, [
     credential(d.payer),
     address(d.refundTo),
@@ -101,7 +101,7 @@ export function streamDatumToData(d: StreamDatum): PlutusData {
     conStr(0, [byteString(d.asset.policy), byteString(d.asset.name), integer(d.asset.total)]),
     integer(d.start),
     integer(d.end),
-    integer(d.step),
+    integer(d.payPeriod),
     option(d.pausedAt, integer),
     integer(d.pausedFor),
     integer(d.paidPeriods),
@@ -109,7 +109,7 @@ export function streamDatumToData(d: StreamDatum): PlutusData {
   ]);
 }
 
-export function streamDatumFromData(json: Json, networkId: number): StreamDatum {
+export function paymentStreamDatumFromData(json: Json, networkId: number): PaymentStreamDatum {
   const f = constr(json, 0, 12);
   const asset = constr(f[4], 0, 3);
   return {
@@ -120,7 +120,7 @@ export function streamDatumFromData(json: Json, networkId: number): StreamDatum 
     asset: { policy: toBytes(asset[0]), name: toBytes(asset[1]), total: toInt(asset[2]) },
     start: toInt(f[5]),
     end: toInt(f[6]),
-    step: toInt(f[7]),
+    payPeriod: toInt(f[7]),
     pausedAt: fromOption(f[8], toInt),
     pausedFor: toInt(f[9]),
     paidPeriods: toInt(f[10]),
@@ -128,13 +128,13 @@ export function streamDatumFromData(json: Json, networkId: number): StreamDatum 
   };
 }
 
-/** CBOR hex of a stream datum, for an inline datum. */
-export const encodeStreamDatum = (d: StreamDatum): string =>
-  serializeData(streamDatumToData(d), "JSON");
+/** CBOR hex of a payment stream datum, for an inline datum. */
+export const encodePaymentStreamDatum = (d: PaymentStreamDatum): string =>
+  serializeData(paymentStreamDatumToData(d), "JSON");
 
-/** Decode a box's inline datum CBOR. `networkId` sets the addresses' bech32 prefix. */
-export const decodeStreamDatum = (cbor: string, networkId: number): StreamDatum =>
-  streamDatumFromData(deserializeDatum(cbor), networkId);
+/** Decode an escrow's inline datum CBOR. `networkId` sets the addresses' bech32 prefix. */
+export const decodePaymentStreamDatum = (cbor: string, networkId: number): PaymentStreamDatum =>
+  paymentStreamDatumFromData(deserializeDatum(cbor), networkId);
 
 export const spendRedeemerToData = (r: SpendRedeemer): PlutusData =>
   conStr(SPEND_REDEEMERS.indexOf(r), []);

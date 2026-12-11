@@ -3,7 +3,7 @@ use cardano/assets.{AssetName}
 use cardano/transaction.{InlineDatum, Output}
 use contracts_library/vesting/types.{VestedAsset} as vesting_types
 use rillpay/earned.{reserve_required}
-use rillpay/types.{StreamDatum}
+use rillpay/types.{PaymentStreamDatum}
 
 pub const own = #"11111111111111111111111111111111111111111111111111111111"
 
@@ -23,8 +23,8 @@ pub const tusd = #"44444444444444444444444444444444444444444444444444444444"
 pub const month = 2_592_000_000
 
 /// 12,000 tUSD-style units of `tusd`, paid monthly over 12 months from time 0.
-pub fn stream(total: Int) -> StreamDatum {
-  StreamDatum {
+pub fn payment_stream(total: Int) -> PaymentStreamDatum {
+  PaymentStreamDatum {
     payer: VerificationKey(payer_key),
     refund_to: from_verification_key(payer_key),
     payee: from_verification_key(payee_key),
@@ -32,7 +32,7 @@ pub fn stream(total: Int) -> StreamDatum {
     asset: VestedAsset { policy: tusd, name: "tUSD", total },
     start: 0,
     end: 12 * month,
-    step: month,
+    pay_period: month,
     paused_at: None,
     paused_for: 0,
     paid_periods: 0,
@@ -40,22 +40,22 @@ pub fn stream(total: Int) -> StreamDatum {
   }
 }
 
-pub fn ada_stream(total: Int) -> StreamDatum {
-  StreamDatum {
-    ..stream(total),
+pub fn ada_payment_stream(total: Int) -> PaymentStreamDatum {
+  PaymentStreamDatum {
+    ..payment_stream(total),
     asset: VestedAsset { policy: "", name: "", total },
   }
 }
 
-pub fn stream_address() -> Address {
+pub fn payment_stream_address() -> Address {
   Address { payment_credential: Script(own), stake_credential: None }
 }
 
-/// A box for `d` holding exactly its unpaid asset, its required reserve and the ID token.
-pub fn box(id: AssetName, d: StreamDatum) -> Output {
+/// An escrow for `d` holding exactly its unpaid asset, its required reserve and the ID token.
+pub fn escrow(id: AssetName, d: PaymentStreamDatum) -> Output {
   let VestedAsset { policy, name, total } = d.asset
   Output {
-    address: stream_address(),
+    address: payment_stream_address(),
     value: assets.from_lovelace(reserve_required(d))
       |> assets.add(policy, name, total - d.paid)
       |> assets.add(own, id, 1),

@@ -2,9 +2,9 @@ use cardano/address.{Address, Credential}
 use cardano/transaction.{OutputReference}
 use contracts_library/vesting/types.{VestedAsset}
 
-/// The terms of one stream, held as the inline datum of its box. Times are
+/// The terms of one payment stream, held as the inline datum of its escrow. Times are
 /// POSIX milliseconds.
-pub type StreamDatum {
+pub type PaymentStreamDatum {
   payer: Credential,
   refund_to: Address,
   payee: Address,
@@ -12,7 +12,7 @@ pub type StreamDatum {
   asset: VestedAsset,
   start: Int,
   end: Int,
-  step: Int,
+  pay_period: Int,
   paused_at: Option<Int>,
   paused_for: Int,
   paid_periods: Int,

@@ -5,13 +5,13 @@ use cardano/assets.{AssetName, PolicyId}
 use cardano/transaction.{InlineDatum, Output, OutputReference, Transaction}
 use contracts_library/settings/utils.{get_settings_datum}
 use contracts_library/vesting/types.{VestedAsset} as vesting_types
-use rillpay/box.{holds}
 use rillpay/constants.{max_fee_bps}
 use rillpay/context.{authorized}
-use rillpay/earned.{datum_well_formed, stream_id}
-use rillpay/types.{FeeConfig, StreamDatum}
+use rillpay/earned.{datum_well_formed, payment_stream_id}
+use rillpay/escrow.{holds}
+use rillpay/types.{FeeConfig, PaymentStreamDatum}
 
-/// A create: one funded, well-formed box per minted stream ID, one asset, and the protocol fee.
+/// A create: one funded, well-formed escrow per minted payment stream ID, one asset, and the protocol fee.
 pub fn create(
   tx: Transaction,
   own_policy: PolicyId,
@@ -22,7 +22,9 @@ pub fn create(
   let minted = assets.tokens(tx.mint, own_policy)
   expect [first, ..rest] = list.map(
     list.range(0, dict.size(minted) - 1),
-    fn(i) { new_stream(tx, own_policy, minted, stream_id(seed, i)) },
+    fn(i) {
+      new_payment_stream(tx, own_policy, minted, payment_stream_id(seed, i))
+    },
   )
   let VestedAsset { policy, name, .. } = first
   expect
@@ -63,7 +65,7 @@ pub fn close(tx: Transaction, own_policy: PolicyId) -> Bool {
   )
 }
 
-fn new_stream(
+fn new_payment_stream(
   tx: Transaction,
   own_policy: PolicyId,
   minted: Dict<AssetName, Int>,
@@ -83,7 +85,7 @@ fn new_stream(
     tx.outputs,
     fn(output) { assets.quantity_of(output.value, own_policy, id) > 0 },
   )
-  expect datum: StreamDatum = data
+  expect datum: PaymentStreamDatum = data
   expect and {
       address.payment_credential == Script(own_policy),
       datum_well_formed(datum),

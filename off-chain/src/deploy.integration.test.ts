@@ -39,7 +39,7 @@ describe.runIf(indexerUrl !== "" && hasBundledBlueprint())("deploy on a Yaci dev
 
     const { provider, wallet, network } = await connect(env);
     const { settings } = first.deployment;
-    const [published] = await provider.fetchAddressUTxOs(first.deployment.streams[0]!.reference!.address);
+    const [published] = await provider.fetchAddressUTxOs(first.deployment.paymentStreams[0]!.reference!.address);
     const reclaim = await new TxBuilder({ network, provider }).build(
       [spend.native({ utxo: published!, script: referenceHolder(settings!.owner) })],
       { payer: wallet },
@@ -49,7 +49,7 @@ describe.runIf(indexerUrl !== "" && hasBundledBlueprint())("deploy on a Yaci dev
     await reclaim.awaitInclusion();
     const republished = await deploy(env, "devnet", { file });
     expect(republished.changed).toBe(true);
-    const [v1] = republished.deployment.streams;
+    const [v1] = republished.deployment.paymentStreams;
     expect(v1!.reference!.txHash).not.toBe(published!.input.txHash);
     expect(first.deployment.current).toBe(1);
     expect(await provider.fetchAddressUTxOs(settings!.address, settings!.policyId + settings!.tokenName)).toHaveLength(1);
@@ -77,7 +77,7 @@ describe.runIf(indexerUrl !== "" && hasBundledBlueprint())("deploy on a Yaci dev
     const before = await lovelace();
     // As after a crash between a registration landing and the record saving it.
     const unsaved = JSON.parse(readFileSync(file, "utf8"));
-    delete unsaved.streams[0].registered;
+    delete unsaved.paymentStreams[0].registered;
     writeFileSync(file, JSON.stringify(unsaved));
     await retire(env, "devnet", { file });
     expect(await provider.fetchAddressUTxOs(settings!.address)).toHaveLength(0);
@@ -87,9 +87,9 @@ describe.runIf(indexerUrl !== "" && hasBundledBlueprint())("deploy on a Yaci dev
     expect(existsSync(file)).toBe(false);
     expect(readHistory(file).map((e) => e.event)).toEqual([
       "settings-launched",
-      "stream-published",
+      "payment-stream-published",
       "stake-registered",
-      "stream-published",
+      "payment-stream-published",
       "fee-proposed",
       "fee-applied",
       "retired",

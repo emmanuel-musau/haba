@@ -3,16 +3,16 @@ import { describe, expect, it } from "vitest";
 
 import { bundledBlueprint } from "./blueprint.generated.js";
 import {
-  decodeStreamDatum,
-  encodeStreamDatum,
+  decodePaymentStreamDatum,
+  encodePaymentStreamDatum,
   feeConfigFromData,
   feeConfigToData,
   mintRedeemerFromData,
   mintRedeemerToData,
   spendRedeemerFromData,
   spendRedeemerToData,
-  StreamDatum,
-  streamDatumToData,
+  PaymentStreamDatum,
+  paymentStreamDatumToData,
 } from "./datum.js";
 
 const definitions: Record<string, any> = (bundledBlueprint as any)?.definitions ?? {};
@@ -35,7 +35,7 @@ const hash = (byte: string) => byte.repeat(28);
 const payee = serializeAddressObj(pubKeyAddress(hash("11"), hash("22")), 0);
 const refundTo = serializeAddressObj(scriptAddress(hash("33"), hash("44"), true), 0);
 
-const datum: StreamDatum = {
+const datum: PaymentStreamDatum = {
   payer: { type: "key", hash: hash("55") },
   refundTo,
   payee,
@@ -43,7 +43,7 @@ const datum: StreamDatum = {
   asset: { policy: hash("77"), name: "74555344", total: 2n ** 63n - 1n },
   start: 1_796_000_000_000n,
   end: 1_827_536_000_000n,
-  step: 2_628_000_000n,
+  payPeriod: 2_628_000_000n,
   pausedAt: 1_800_000_000_000n,
   pausedFor: 0n,
   paidPeriods: 1n,
@@ -51,14 +51,14 @@ const datum: StreamDatum = {
 };
 
 describe.runIf(bundledBlueprint !== null)("datum codecs", () => {
-  it("round-trips a stream datum that matches the blueprint", () => {
-    expect(matches(streamDatumToData(datum), "rillpay/types/StreamDatum")).toBe(true);
-    expect(decodeStreamDatum(encodeStreamDatum(datum), 0)).toEqual(datum);
+  it("round-trips a payment stream datum that matches the blueprint", () => {
+    expect(matches(paymentStreamDatumToData(datum), "rillpay/types/PaymentStreamDatum")).toBe(true);
+    expect(decodePaymentStreamDatum(encodePaymentStreamDatum(datum), 0)).toEqual(datum);
     const ada = { ...datum, guardian: null, pausedAt: null, asset: { policy: "", name: "", total: 1n } };
-    expect(decodeStreamDatum(encodeStreamDatum(ada), 0)).toEqual(ada);
+    expect(decodePaymentStreamDatum(encodePaymentStreamDatum(ada), 0)).toEqual(ada);
     const pointer = "addr_test1gqg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zygpqgpsclpdq6";
     for (const wrong of [serializeRewardAddress(hash("22"), false, 0), pointer]) {
-      expect(() => encodeStreamDatum({ ...datum, payee: wrong })).toThrow();
+      expect(() => encodePaymentStreamDatum({ ...datum, payee: wrong })).toThrow();
     }
   });
 
