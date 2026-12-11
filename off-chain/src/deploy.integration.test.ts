@@ -6,7 +6,7 @@ import { config as loadDotenv } from "dotenv";
 import { MeshWallet, spend, TxBuilder } from "@meshsdk/core";
 import { describe, expect, it } from "vitest";
 
-import { hasBundledBlueprint } from "./contract.js";
+import { hasBundledBlueprint } from "./blueprint.js";
 import { applyFee, deploy, proposeFee, readHistory, referenceHolder, retire } from "./deploy.js";
 import { connect } from "./node.js";
 
@@ -16,6 +16,15 @@ for (const path of ["../.env", ".env.local", ".env"]) {
 
 const indexerUrl = (process.env.INDEXER_URL ?? "").trim();
 const adminUrl = (process.env.YACI_ADMIN_URL ?? "http://localhost:10000").trim();
+const requireDevnet = (process.env.CARDANO_INIT_REQUIRE_DEVNET ?? "").trim() !== "";
+
+if (requireDevnet && indexerUrl !== "" && !hasBundledBlueprint()) {
+  describe("deploy on a Yaci devnet", () => {
+    it("must run under CARDANO_INIT_REQUIRE_DEVNET (devnet is live)", () => {
+      throw new Error("Devnet is live but no bundled blueprint — build the on-chain component first.");
+    });
+  });
+}
 
 describe.runIf(indexerUrl !== "" && hasBundledBlueprint())("deploy on a Yaci devnet", () => {
   it("deploys, changes the fee after the delay, records each step and retires", async () => {
