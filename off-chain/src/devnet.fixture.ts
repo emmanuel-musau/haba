@@ -3,11 +3,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { config as loadDotenv } from "dotenv";
-import { deserializeAddress, IFetcher, MeshWallet } from "@meshsdk/core";
+import { deserializeAddress, IFetcher, MeshWallet, TxBuilder, TxPart, UTxO, YaciProvider } from "@meshsdk/core";
 
 import { hasBundledBlueprint } from "./blueprint.js";
 import { deploy } from "./deploy.js";
+import { constant } from "./earned.js";
+import { type Escrow, readEscrow } from "./escrow.js";
 import { connect, topupOnDevnet } from "./node.js";
+import { type PayoutOptions, payoutParts } from "./payout.js";
+import { type Chain, validityBounds } from "./tx.js";
 import { mintTusdcx, TUSDCX_NAME, tusdcxPolicy } from "./tusdcx.js";
 
 for (const path of ["../.env", ".env.local", ".env"]) {
@@ -67,6 +71,35 @@ export async function deployedPayer() {
     stakeCredentialHash,
     tusdcx: { ...tusdcx, asset: { policy: tusdcx.policyId, name: TUSDCX_NAME } },
   };
+}
+
+/** Submits a payout of `amount` per escrow with no builder check or evaluation, so only the node judges it. */
+export async function forcePayout(
+  chain: Chain,
+  escrows: UTxO[],
+  amount: (escrow: Escrow, lower: bigint) => bigint,
+  { versions, validForMs }: PayoutOptions,
+) {
+  const { provider, network, wallet } = chain;
+  const read = escrows.map((u) => readEscrow(u, 0)!);
+  const { lower, part } = validityBounds(chain, validForMs);
+  const units = { mem: "5000000", steps: "2000000000" };
+  const amounts = read.map((e) => amount(e, lower));
+  const parts = payoutParts(read, amounts, { versions, lower, agentFee: constant("agent_fee_lovelace") }).map((p) =>
+    "witness" in p && p.witness.type === "plutus" ? { ...p, witness: { ...p.witness, redeemer: { ...p.witness.redeemer, exUnits: units } } } : p,
+  ) as TxPart[];
+  const built = await new TxBuilder({ network, provider, evaluator: null }).build([...parts, part], { payer: wallet });
+  await built.sign();
+  await built.submit();
+  await built.awaitInclusion();
+  return built.txHash;
+}
+
+/** The validity bounds of transaction `txHash` as its scripts read them, in POSIX ms. */
+export async function txBounds({ provider, network }: Chain, txHash: string) {
+  const tx = await (provider as YaciProvider).get(`txs/${txHash}`);
+  const builder = new TxBuilder({ network, provider });
+  return { lower: BigInt(builder.timeAt(Number(tx.validity_interval_start))), upper: BigInt(builder.timeAt(Number(tx.ttl))) };
 }
 
 /** How much of `unit` `address` holds. */

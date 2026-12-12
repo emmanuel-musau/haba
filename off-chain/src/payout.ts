@@ -1,4 +1,4 @@
-import { conStr0, UTxO, withdrawal } from "@meshsdk/core";
+import { conStr0, TxPart, UTxO, withdrawal } from "@meshsdk/core";
 
 import { constant, payoutDue, payoutPeriod, vested, windowClosed } from "./earned.js";
 import {
@@ -41,6 +41,41 @@ export function batches<T>(items: T[], key: (item: T) => string, max: number): T
 export const payoutReady = ({ id, datum }: Pick<Escrow, "id" | "datum">, now: bigint, spreadMs: bigint) =>
   payoutDue(datum, now - (spreadMs > 0n ? BigInt("0x" + id) % spreadMs : 0n));
 
+/** The parts of a payout at `lower` in which escrow `batch[i]`, all of one script version, pays `amounts[i]`. */
+export function payoutParts(
+  batch: Escrow[],
+  amounts: bigint[],
+  { versions, lower, agentFee }: { versions: ScriptVersion[]; lower: bigint; agentFee: bigint },
+): TxPart[] {
+  const { scriptHash } = batch[0]!;
+  const version = versions.find((v) => v.scriptHash === scriptHash)!;
+  const burned: string[] = [];
+  const parts = batch.flatMap((escrow, i) => {
+    const { utxo, id, datum } = escrow;
+    const amount = amounts[i]!;
+    const paid = datum.paid + amount;
+    const payee = payeeOutput(datum, id, amount);
+    const left = lovelaceOf(utxo) - payee.lovelace - agentFee;
+    const input = spendEscrow(escrow, versions, "Payout");
+    if (paid === datum.asset.total || windowClosed(datum, lower)) {
+      burned.push(id);
+      return [input, ...payee.outputs, refundOutput(datum, id, left, datum.asset.total - paid)];
+    }
+    const next = { ...datum, paidPeriods: payoutPeriod(datum, lower), paid };
+    return [input, ...payee.outputs, escrowOutput(utxo.output.address, scriptHash, id, next, left)];
+  });
+  return [
+    ...parts,
+    withdrawal.plutus({
+      script: scriptOf(versions, scriptHash),
+      rewardAddress: version.rewardAddress,
+      amount: 0n,
+      redeemer: { data: { type: "JSON", content: conStr0([]) } },
+    }),
+    ...(burned.length > 0 ? [burn(versions, scriptHash, burned)] : []),
+  ];
+}
+
 /** A payout run that failed after `txHashes` paid `ids`. */
 export class PayoutError extends Error {
   constructor(
@@ -65,7 +100,7 @@ export async function payout(
   escrows: UTxO[],
   {
     versions,
-    maxPerTx = 10,
+    maxPerTx = 8,
     agentFee = constant("agent_fee_lovelace"),
     validForMs = Number(constant("max_validity_ms")),
   }: PayoutOptions,
@@ -84,39 +119,10 @@ export async function payout(
   const ids: string[] = [];
   const failures: unknown[] = [];
   for (const batch of batches(due, (d) => d.scriptHash, maxPerTx)) {
-    const { scriptHash } = batch[0]!;
-    const version = versions.find((v) => v.scriptHash === scriptHash)!;
     const { lower, part } = validityBounds(chain, validForMs);
-    const burned: string[] = [];
-    const parts = batch.flatMap((escrow) => {
-      const { utxo, id, datum } = escrow;
-      const amount = vested(datum, lower) - datum.paid;
-      const paid = datum.paid + amount;
-      const payee = payeeOutput(datum, id, amount);
-      const left = lovelaceOf(utxo) - payee.lovelace - agentFee;
-      const input = spendEscrow(escrow, versions, "Payout");
-      if (paid === datum.asset.total || windowClosed(datum, lower)) {
-        burned.push(id);
-        return [input, ...payee.outputs, refundOutput(datum, id, left, datum.asset.total - paid)];
-      }
-      const next = { ...datum, paidPeriods: payoutPeriod(datum, lower), paid };
-      return [input, ...payee.outputs, escrowOutput(utxo.output.address, scriptHash, id, next, left)];
-    });
-
+    const amounts = batch.map(({ datum }) => vested(datum, lower) - datum.paid);
     try {
-      txHashes.push(
-        await send(chain, [
-          ...parts,
-          withdrawal.plutus({
-            script: scriptOf(versions, scriptHash),
-            rewardAddress: version.rewardAddress,
-            amount: 0n,
-            redeemer: { data: { type: "JSON", content: conStr0([]) } },
-          }),
-          ...(burned.length > 0 ? [burn(versions, scriptHash, burned)] : []),
-          part,
-        ]),
-      );
+      txHashes.push(await send(chain, [...payoutParts(batch, amounts, { versions, lower, agentFee }), part]));
       ids.push(...batch.map((d) => d.id));
     } catch (cause) {
       failures.push(cause);
