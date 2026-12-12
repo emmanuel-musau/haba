@@ -1,7 +1,7 @@
 # Design
 
 ## Product
-Haba sends stablecoin pay on Cardano as payment streams. Pay builds up every second and vests each pay period. Payouts run automatically and anyone can submit them, and the payer can pause or end a payment stream but never take back pay that is already earned.
+Haba streams pay on Cardano in ADA or any native token, from any payer to any Cardano address. Pay builds up every second and vests each pay period. Payouts run automatically and anyone can submit them, and the payer can pause or end a payment stream but never take back pay that is already earned.
 
 ## How it works
 ### Pieces
