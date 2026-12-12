@@ -10,11 +10,14 @@ DevEx Hackathon by alwaystrue and IOG, 10 to 13 Dec 2026. Rules: https://alwayst
 
 ## Requirements
 - Public repo created after 12:00 UTC on 10 Dec; the first commit is the cardano-init scaffold.
+- The README names the team members and gives an overview of the project.
 - Uses ContractsLibrary (Aiken on-chain, MeshJS off-chain).
-- `just build` and `just test` pass, devnet end-to-end tests included.
+- `just build` and `just test` pass, devnet end-to-end tests included, with the team's own tests for its validators.
 - Validators deployed to preprod; addresses and policy IDs in the README.
-- The frontend starts with one command, ships a `.env.example`, and takes a Blockfrost or Koios preprod key.
+- The frontend runs against preprod with one command documented in the README, ships a `.env.example`, and accepts an externally provided Blockfrost or Koios preprod key.
 - No text in the repo aimed at automated reviewers.
+- The final form takes the repository URL, the final commit SHA and, optionally, a hosted frontend URL. Only that commit is judged.
+- The pitch PDF, showing possible profitability, is uploaded to the repo by 15 Dec 18:00 UTC.
 
 ## Judging
 Technical execution, innovation, completion, security, and use of the required tools. The pitch weighs profitability.

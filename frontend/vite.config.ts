@@ -9,12 +9,16 @@ import { koiosUrl, type Network } from "../off-chain/src/provider.ts";
 
 export default defineConfig(({ mode }) => {
   const network = (loadEnv(mode, "..", "CARDANO_NETWORK").CARDANO_NETWORK || "preprod") as Network;
+  const token = (loadEnv(mode, ".", "KOIOS_TOKEN").KOIOS_TOKEN ?? "").trim();
   const koios: Record<string, ProxyOptions> = {
     "/koios": {
       target: koiosUrl(network),
       changeOrigin: true,
       rewrite: (path) => path.slice("/koios".length),
-      configure: (proxy) => proxy.on("proxyReq", (req) => req.removeHeader("authorization")),
+      configure: (proxy) =>
+        proxy.on("proxyReq", (req) =>
+          token ? req.setHeader("authorization", `Bearer ${token}`) : req.removeHeader("authorization"),
+        ),
     },
   };
   return {

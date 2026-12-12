@@ -58,6 +58,10 @@ Haba builds on [ContractsLibrary](https://github.com/input-output-hk/contracts-l
 | Settings validator, `settings/utils.get_settings_datum` | `on-chain/lib/haba/mint.ak:37` | The protocol fee rate and treasury, read from a reference input at create |
 | `@contracts-library/meshjs` settings builders | `off-chain/src/deploy.ts` | Launching settings and proposing and applying fee changes, which wait 24 hours (D24) |
 
+## Team
+
+[Emmanuel Mutisya](https://github.com/emmanuel-musau), sole member: contracts, off-chain, app and payout agent.
+
 ## Run it
 
 Requirements: [just](https://just.systems), [Aiken](https://aiken-lang.org) v1.1.24, Node.js with npm, and for the devnet tests [Yaci DevKit](https://devkit.yaci.xyz) (`npm install -g @bloxbean/yaci-devkit`). Without Yaci DevKit, `just test` skips the devnet tests.
@@ -136,10 +140,11 @@ It pays on the network `.env` points at, using the script versions in `deploymen
 
 ```bash
 cp .env.example .env
+cp frontend/.env.example frontend/.env   # optional: KOIOS_TOKEN, your Koios preprod key
 just frontend
 ```
 
-`just frontend` builds the blueprint and opens the app at http://localhost:5173, on the network `CARDANO_NETWORK` names, with the payment streams of `deployments/<network>.json`. Connect a CIP-30 wallet on that network. The app reads the chain from Koios through its own `/koios` path, because Koios answers browsers on other origins without CORS headers. `frontend/vercel.json` does the same forward when the app is hosted on Vercel.
+`just frontend` builds the blueprint and opens the app at http://localhost:5173, on the network `CARDANO_NETWORK` names, with the payment streams of `deployments/<network>.json`. Connect a CIP-30 wallet on that network. The app reads the chain from Koios through its own `/koios` path, because Koios answers browsers on other origins without CORS headers. With `KOIOS_TOKEN` set in `frontend/.env`, that forward sends it to Koios, so the key stays on the app server and out of the browser. Without it, Koios is used without a key. `frontend/vercel.json` does the same forward when the app is hosted on Vercel, without a key.
 
 ## Preprod
 
