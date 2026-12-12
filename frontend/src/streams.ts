@@ -1,0 +1,68 @@
+import { type Escrow, nextVestingDate, streamsByGuardian, streamsByPayee, streamsByPayer } from "haba-off-chain";
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import { provider, readOptions } from "./chain";
+import { chainNow } from "./clock";
+import type { Connected } from "./wallet";
+
+export type Role = "payer" | "payee" | "guardian";
+
+const REFRESH_MS = 20_000n;
+
+const reads: Record<Role, (c: Connected) => Promise<Escrow[]>> = {
+  payer: (c) => streamsByPayer(provider, c.credential, readOptions),
+  payee: (c) => streamsByPayee(provider, c.address, readOptions),
+  guardian: (c) => streamsByGuardian(provider, c.credential, readOptions),
+};
+
+export type Streams = {
+  /** Null until the first read succeeds. */
+  streams: Escrow[] | null;
+  /** The last read failed; `streams` holds the figures from the one before. */
+  failed: boolean;
+  refresh(): void;
+};
+
+/** The open streams where the wallet has `role`, read again every 20 s, on focus, on reconnect and when a vesting date passes. */
+export function useStreams(role: Role, connected: Connected | null, onRefresh?: () => void): Streams {
+  const [state, setState] = useState<{ streams: Escrow[] | null; failed: boolean }>({ streams: null, failed: false });
+  const request = useRef(0);
+
+  const refresh = useCallback(() => {
+    if (!connected) return;
+    const mine = ++request.current;
+    onRefresh?.();
+    reads[role](connected).then(
+      (streams) => mine === request.current && setState({ streams: streams.sort((a, b) => a.id.localeCompare(b.id)), failed: false }),
+      () => mine === request.current && setState((s) => ({ ...s, failed: true })),
+    );
+  }, [role, connected, onRefresh]);
+
+  useEffect(() => {
+    setState({ streams: null, failed: false });
+    refresh();
+    const visible = () => document.visibilityState === "visible" && refresh();
+    const timer = setInterval(refresh, Number(REFRESH_MS));
+    document.addEventListener("visibilitychange", visible);
+    window.addEventListener("online", refresh);
+    return () => {
+      request.current++;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", visible);
+      window.removeEventListener("online", refresh);
+    };
+  }, [refresh]);
+
+  useEffect(() => {
+    const now = chainNow();
+    const next = (state.streams ?? [])
+      .filter((e) => e.datum.payPeriod >= REFRESH_MS)
+      .map((e) => nextVestingDate(e.datum, now))
+      .reduce<bigint | null>((a, b) => (b === null ? a : a === null || b < a ? b : a), null);
+    if (next === null || next - now > BigInt(2 ** 31 - 1)) return;
+    const timer = setTimeout(refresh, Number(next - now) + 1000);
+    return () => clearTimeout(timer);
+  }, [state.streams, refresh]);
+
+  return { ...state, refresh };
+}

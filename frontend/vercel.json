@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "routes": [
+    {
+      "src": "/koios/(.*)",
+      "dest": "https://preprod.koios.rest/api/v1/$1",
+      "transforms": [{ "type": "request.headers", "op": "delete", "target": { "key": "authorization" } }]
+    },
+    { "handle": "filesystem" },
+    { "src": "/(.*)", "dest": "/index.html" }
+  ]
+}

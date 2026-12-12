@@ -10,6 +10,7 @@ haba/
 ├── AGENTS.md                   # Guidance for AI coding agents (CLAUDE.md imports it)
 ├── on-chain/                   # Aiken
 ├── off-chain/                  # MeshJS (TypeScript)
+├── frontend/                   # The app: React, Vite, Tailwind
 ├── devnet/                     # Yaci DevKit (TypeScript)
 ├── blueprint/                  # CIP-57 Plutus blueprint (drop or build plutus.json here)
 ├── spec/                       # Protocol specification (plain Markdown)
@@ -60,6 +61,15 @@ just payout-agent --once   # one pass
 ```
 
 It pays on the network `.env` points at, using the script versions in `deployments/<network>.json`, and spreads each payout over the hour after it falls due. The `Payout agent` workflow runs `--once` on preprod every 15 minutes with the `PAYOUT_AGENT_MNEMONIC` secret, and `KOIOS_TOKEN` when set.
+
+## App
+
+```bash
+cp .env.example .env
+just frontend
+```
+
+`just frontend` builds the blueprint and opens the app at http://localhost:5173, on the network `CARDANO_NETWORK` names, with the payment streams of `deployments/<network>.json`. Connect a CIP-30 wallet on that network. The app reads the chain from Koios through its own `/koios` path, because Koios answers browsers on other origins without CORS headers. `frontend/vercel.json` does the same forward when the app is hosted on Vercel.
 
 ## Preprod
 
