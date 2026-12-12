@@ -38,6 +38,7 @@ export function messageOf(error: unknown, shortOfFunds?: string): string {
   const code = (error as { code?: string } | null)?.code;
   if (code === "SIGN_DECLINED") return copy.rejections.declined;
   if (code === "INSUFFICIENT_FUNDS" && shortOfFunds) return shortOfFunds;
+  if (code === "INSUFFICIENT_COLLATERAL") return copy.rejections.noCollateral;
   const text = error instanceof Error ? error.message : String(error);
   for (const [pattern, say] of refusals) {
     const match = pattern.exec(text);
