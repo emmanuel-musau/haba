@@ -12,7 +12,7 @@ export const copy = {
     viewOnExplorer: "View on explorer",
     retry: "Retry",
     tryAgain: "Try again",
-    amountsIn: (ticker: string) => `Amounts are in ${ticker}. Accrued updates every second from the stream terms, read from the chain.`,
+    amountsIn: (ticker: string) => `Amounts are in ${ticker}.`,
     disconnect: "Disconnect",
     noWallet: "No Cardano wallet was found in this browser. Install one, then reload this page.",
     chooseWallet: "Choose a wallet",
@@ -23,10 +23,9 @@ export const copy = {
   },
 
   figures: {
-    accrued: "Accrued",
-    vested: "Vested",
-    paid: "Paid",
-    payableNow: "Payable now",
+    accrued: "Accrued this period",
+    vested: "Vested, ready to pay",
+    paid: "Paid to date",
     realtimeBalance: "Real-time balance",
     remainingInEscrow: "Remaining in escrow",
     refundableDeposit: "Refundable ADA deposit",
@@ -37,8 +36,16 @@ export const copy = {
     copy: "Copy",
     copyAddress: (role: string) => `Copy ${role.toLowerCase()} address`,
     thePayer: "The payer",
-    noticeTitles: { chain: "Read from the chain", public: "Everything here is public", audit: "Not audited" },
+    noticeTitles: { public: "Everything here is public", audit: "Not audited" },
     status: "Status",
+  },
+
+  home: {
+    title: "Real-time balance",
+    streams: (n: number) => `${n} open ${n === 1 ? "stream" : "streams"}`,
+    byStatus: "Streams by status",
+    everyStream: "Every open stream",
+    empty: { title: "No open payment streams yet", body: "Connect a wallet and create the first one as a payer." },
   },
 
   status: {
@@ -193,14 +200,10 @@ export const copy = {
 
   balance: {
     title: "Real-time balance",
-    cancelNow: (amount: string) => [`If cancelled now, the payee receives `, amount, ` more, accrued to the second. Vested pay is sent automatically at the end of each pay period.`] as const,
-    periodsComplete: (i: number, n: number) => `Period ${i} of ${n} complete. Steps up at the end of each pay period.`,
-    vestsWithAccrued: "Vested moves with accrued. The next payout sends the payable amount.",
+    cancelNow: (amount: string) => [`If cancelled now, the payee receives `, amount, `.`] as const,
     sentOn: (date: string) => `Sent to the payee on ${date}.`,
-    nothingPaid: "Nothing paid yet. Vested pay is sent automatically.",
+    nothingPaid: "Nothing paid yet.",
     cancelledOn: (date: string) => `Cancelled on ${date}. Accrued pay went to the payee and the rest returned to the payer.`,
-    nothingPayable: "Nothing payable. The next payout sends what vests.",
-    payableNext: "Vested and not yet paid. The next payout sends it.",
     nextVesting: (amount: string, date: string) => `Next vesting: ${amount} on ${date}`,
     through: (pct: string, i: number, n: number) => `${pct} through period ${i} of ${n}`,
     chartTitle: "Accrued, vested and paid over the stream",
@@ -208,14 +211,13 @@ export const copy = {
       `Chart over ${n} pay periods. Accrued rises in a straight line to ${total}. Vested steps up at each period end. Each payout is a dot.`,
     today: (day: number) => `Day ${day}, today`,
     point: (accrued: string, paid: string) => `Accrued ${accrued} · Paid ${paid}`,
-    legend: { accrued: "Accrued, straight line", vested: "Vested, one step per period", paid: "Paid, one dot per payout" },
-    accruedOn: (day: number) => `Accrued on day ${day}`,
-    payableNow: "Payable now (vested minus paid)",
-    paidOnCancel: "Paid on cancel today (accrued minus paid)",
+    legend: { accrued: "Accrued", vested: "Vested", paid: "Paid" },
+    accruedOn: (day: number) => `Accrued in total on day ${day}`,
+    vestedInTotal: "Vested in total",
+    paidOnCancel: "Paid on cancel today",
   },
 
   publicPage: {
-    title: "Public payment stream · read from the chain, no wallet needed",
     payer: "Payer",
     payee: "Payee",
     guardian: "Guardian",
@@ -225,8 +227,6 @@ export const copy = {
     started: "Started",
     ends: "Ends",
     nextVesting: "Next vesting",
-    noServer:
-      "Haba runs no database or server. Every figure is calculated from this stream's terms and the current time, and the page remains available after the stream ends.",
     public: "Amounts and addresses are public. Anyone with this link can view them.",
     notAudited: "The contract has not been independently audited. Use amounts you can afford to lose.",
     history: { when: "When", what: "What happened", amount: "Amount", submittedBy: "Submitted by", link: "Link" },
@@ -262,7 +262,6 @@ export const copy = {
     },
     notConnected: {
       title: "Connect a wallet to see your streams",
-      body: "Haba reads your streams from the chain. Connect a wallet to continue, or open a stream with its link.",
     },
     loadFailed: {
       title: "Balances could not be loaded",
@@ -275,11 +274,11 @@ export const copy = {
       confirmed: "Confirmed",
       created: "Stream created. Accrual has started.",
     },
-    ended: (date: string, n: number) => `Fully paid on ${date}. ${n} of ${n} payouts sent. The public page stays open.`,
+    ended: (date: string, n: number) => `Fully paid on ${date}. ${n} of ${n} payouts sent.`,
     cancelled: (date: string, payee: string, now: string, before: string, payer: string, deposit: string) =>
       `Cancelled on ${date}. ${payee} received ${now} on top of the ${before} already paid. The payer received ${payer} and a ${deposit} ADA deposit refund.`,
-    scheduled: (date: string, n: number) => `Starts ${date}, in ${n} days. Nothing accrues until then. The payer can still pause or cancel.`,
-    paused: (date: string) => `Paused on ${date}. Accrual is stopped. On resume, the end date moves later by the time paused.`,
+    scheduled: (date: string, n: number) => `Starts ${date}, in ${n} days.`,
+    paused: (date: string) => `Paused on ${date}.`,
   },
 
   fields: {

@@ -1,4 +1,4 @@
-import { earned, nextVestingDate, type PaymentStreamDatum } from "haba-off-chain";
+import { earned, nextVestingDate, type PaymentStreamDatum, vested } from "haba-off-chain";
 
 import { copy } from "./copy";
 import { formatDate, formatDateTime } from "./format";
@@ -18,7 +18,27 @@ export function statusOf(d: PaymentStreamDatum, now: bigint): Exclude<Status, "c
 export function nextVestingText(d: PaymentStreamDatum, status: Status, now: bigint): string {
   if (status === "paused") return copy.outgoing.pausedSince(formatDate(d.pausedAt!));
   if (status === "ended") return copy.outgoing.donePaid(formatDate(d.end + d.pausedFor));
-  if (d.payPeriod === 1000n || d.kind.type === "clocked") return copy.outgoing.asAccrued;
+  if (vestsAsAccrued(d)) return copy.outgoing.asAccrued;
   const next = nextVestingDate(d, now);
   return next === null ? "" : formatDateTime(next);
+}
+
+/** Whether a stream vests as it accrues: every second, or hourly. */
+export function vestsAsAccrued(d: PaymentStreamDatum): boolean {
+  return d.payPeriod === 1000n || d.kind.type === "clocked";
+}
+
+/** A stream's earned pay in three parts that add up to it: accrued in the current pay period, vested and not yet paid, and paid to date. */
+export type Split = { accrued: bigint; vested: bigint; paid: bigint };
+
+export function splitOf(d: PaymentStreamDatum, now: bigint): Split {
+  const v = vested(d, now);
+  return { accrued: earned(d, now) - v, vested: v - d.paid, paid: d.paid };
+}
+
+/** The part of the split a stream leads with: accrued while a pay period builds, vested when it vests as it accrues or has ended, paid once nothing is left. */
+export function leadOf(d: PaymentStreamDatum, status: Status, split: Split): keyof Split {
+  if (status === "cancelled" || (status === "ended" && split.vested === 0n)) return "paid";
+  if (status === "ended" || vestsAsAccrued(d)) return "vested";
+  return "accrued";
 }

@@ -7,7 +7,7 @@ import type { Role } from "../streams";
 import { useWallet } from "../wallet";
 import { Button } from "./States";
 
-function RoleSwitch({ role }: { role: Role }) {
+function RoleSwitch({ role }: { role?: Role }) {
   return (
     <nav aria-label={copy.everywhere.role} className="flex gap-0.5 rounded-pill bg-surface p-1">
       {roles.map((r) => (
@@ -106,14 +106,20 @@ export function StreamLink({ id, className = "underline", children }: { id: stri
   );
 }
 
-/** The page frame; without `role`, the brand alone, for pages that need no wallet. */
+/** The page frame: the brand linking home, the role switch once a wallet is connected, and the wallet. */
 export function AppShell({ role, children }: { role?: Role; children: ReactNode }) {
   const { state } = useWallet();
   return (
     <div className="mx-auto flex min-h-screen max-w-[90rem] flex-col gap-[14px] px-4 pt-4 pb-10 sm:gap-[22px] sm:px-10 sm:pt-5 sm:pb-14">
       <header className="flex min-h-11 flex-wrap items-center justify-between gap-6 sm:h-14">
-        <span className="font-display text-[26px] font-extrabold tracking-[-0.045em] sm:text-[30px]">{copy.everywhere.brand}</span>
-        {role && <RoleSwitch role={role} />}
+        <a
+          href={import.meta.env.BASE_URL}
+          onClick={(e) => (e.preventDefault(), navigate(""))}
+          className="font-display text-[26px] font-extrabold tracking-[-0.045em] sm:text-[30px]"
+        >
+          {copy.everywhere.brand}
+        </a>
+        {state.status === "connected" && <RoleSwitch role={role} />}
         {state.status === "connected" ? <AccountMenu address={state.address} /> : <WalletConnect />}
       </header>
       <main className="flex flex-col gap-6">{children}</main>

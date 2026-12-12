@@ -4,14 +4,14 @@ import type { ReactNode } from "react";
 import { copy } from "../copy";
 import { assetInfo, formatAmount, formatDate } from "../format";
 import { nextVesting } from "../statement";
-import type { Status } from "../status";
+import { leadOf, type Split, type Status } from "../status";
 import { MONTH_MS } from "../terms";
 import { Amount } from "./Amount";
 
-export type Figures = { accrued: bigint; vested: bigint; paid: bigint };
 export type Payout = { time: bigint; paid: bigint };
+type Asset = { policy: string; name: string };
 
-type FigureName = "accrued" | "vested" | "paid" | "payable";
+type FigureName = "accrued" | "vested" | "paid";
 
 /** The shape that stands for each figure next to its colour: a rising line, a step, a check in a disc, an open square. */
 export function FigureGlyph({ figure, size = 16, tone }: { figure: FigureName; size?: number; tone: string }) {
@@ -25,7 +25,6 @@ export function FigureGlyph({ figure, size = 16, tone }: { figure: FigureName; s
           <path d="M5.5 8.2 L7.3 10 L10.7 6" fill="none" stroke="var(--color-ink)" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
         </>
       )}
-      {figure === "payable" && <rect x="2.5" y="2.5" width="11" height="11" rx="3" fill="none" stroke="currentColor" strokeWidth="2" />}
     </svg>
   );
 }
@@ -68,70 +67,62 @@ export function StatusPill({ status, onPanel = false }: { status: Status; onPane
   );
 }
 
-/** The accrued panel: the real-time balance to four decimals, the stream's status and a sentence under it. */
-export function Hero({ figures, datum, status, children }: { figures: Figures; datum: PaymentStreamDatum; status: Status; children: ReactNode }) {
-  const { ticker, decimals } = assetInfo(datum.asset);
-  const label = `${formatAmount(figures.accrued, decimals, 4)} ${ticker} ${copy.figures.accrued.toLowerCase()}`;
+/** The lead panel: a figure to four decimals, a pill on the right and a sentence under it. */
+export function Hero({ figure, quantity, asset, pill, children }: { figure: keyof Split; quantity: bigint; asset: Asset; pill: ReactNode; children?: ReactNode }) {
+  const { ticker, decimals } = assetInfo(asset);
+  const label = `${copy.figures[figure]}: ${formatAmount(quantity, decimals, 4)} ${ticker}`;
   return (
     <div className="flex flex-col gap-3 rounded-panel bg-powder px-5 pt-[18px] pb-5 text-ink sm:gap-5 sm:px-7 sm:pt-6 sm:pb-[26px]">
       <div className="flex items-center justify-between gap-2">
         <span className="inline-flex items-center gap-[7px] rounded-pill bg-ink py-1.5 pr-[13px] pl-[9px] text-[13px] text-[#f1f3f8] sm:gap-2 sm:py-[7px] sm:pr-3.5 sm:pl-2.5 sm:text-[14px]">
-          <FigureGlyph figure="accrued" tone="text-powder" />
-          {copy.figures.accrued}
+          <FigureGlyph figure={figure} tone="text-powder" />
+          {copy.figures[figure]}
         </span>
-        <StatusPill status={status} onPanel />
+        {pill}
       </div>
       <p aria-label={label} className="flex items-baseline gap-3 whitespace-nowrap sm:gap-3.5">
         <span aria-hidden className="text-[58px] leading-[0.9] font-extrabold tracking-[-0.05em] sm:text-[clamp(72px,8.5vw,128px)]">
-          <Amount quantity={figures.accrued} decimals={decimals} places={Math.min(4, decimals)} fractionClass="text-[0.5em]" />
+          <Amount quantity={quantity} decimals={decimals} places={Math.min(4, decimals)} fractionClass="text-[0.5em]" />
         </span>
         <span aria-hidden className="text-[15px] font-semibold sm:text-[20px]">
           {ticker}
         </span>
       </p>
-      <p className="text-[14px] leading-[1.45] text-on-panel sm:text-[16px]">{children}</p>
+      {children && <p className="text-[14px] leading-[1.45] text-on-panel sm:text-[16px]">{children}</p>}
     </div>
   );
 }
 
-const tiles: { figure: Exclude<FigureName, "accrued">; panel: string; caption: string }[] = [
-  { figure: "vested", panel: "bg-periwinkle", caption: "text-[#2f3552]" },
-  { figure: "paid", panel: "bg-sand", caption: "text-[#3f2e22]" },
-  { figure: "payable", panel: "border-2 border-payable-edge bg-payable-tile", caption: "text-on-panel" },
-];
+const tileLooks = {
+  vested: { panel: "bg-periwinkle", caption: "text-[#2f3552]", tone: "text-ink sm:text-periwinkle" },
+  paid: { panel: "bg-sand", caption: "text-[#3f2e22]", tone: "text-ink sm:text-sand" },
+};
 
-/** The vested, paid and payable now tiles, each with its colour, glyph, label and a caption on wider screens. */
-export function Tiles({ figures, decimals, captions }: { figures: Figures; decimals: number; captions: Record<"vested" | "paid" | "payable", string> }) {
-  const values = { vested: figures.vested, paid: figures.paid, payable: figures.vested - figures.paid };
-  const labels = { vested: copy.figures.vested, paid: copy.figures.paid, payable: copy.figures.payableNow };
+/** The parts of the split after the lead, as tiles with their colour, glyph, label and a caption on wider screens. */
+export function Tiles({ split, figures, decimals, captions }: { split: Split; figures: (keyof typeof tileLooks)[]; decimals: number; captions?: Partial<Record<keyof typeof tileLooks, string>> }) {
   return (
-    <div className="grid grid-cols-3 gap-2 sm:gap-4">
-      {tiles.map(({ figure, panel, caption }) => (
+    <div className={`grid gap-2 sm:gap-4 ${figures.length > 1 ? "grid-cols-2" : ""}`}>
+      {figures.map((figure) => (
         <div
           key={figure}
-          className={`flex min-h-[92px] flex-col gap-3.5 rounded-[20px] p-3 pb-3.5 text-ink sm:gap-[30px] sm:rounded-panel sm:px-[22px] sm:py-5 ${panel} ${
-            figure === "payable" ? "p-2.5 pb-3 sm:px-5 sm:py-[18px]" : ""
-          }`}
+          className={`flex min-h-[92px] flex-col gap-3.5 rounded-[20px] p-3 pb-3.5 text-ink sm:gap-[30px] sm:rounded-panel sm:px-[22px] sm:py-5 ${tileLooks[figure].panel}`}
         >
           <span className="flex items-center gap-[5px] self-start text-[13px] font-semibold sm:gap-[7px] sm:rounded-pill sm:bg-ink sm:py-1.5 sm:pr-[13px] sm:pl-[9px] sm:font-normal sm:text-[#f1f3f8]">
-            <FigureGlyph
-              figure={figure}
-              size={14}
-              tone={figure === "vested" ? "text-ink sm:text-periwinkle" : figure === "paid" ? "text-ink sm:text-sand" : "text-ink sm:text-paper"}
-            />
-            {labels[figure]}
+            <FigureGlyph figure={figure} size={14} tone={tileLooks[figure].tone} />
+            {copy.figures[figure]}
           </span>
           <div>
             <p className="text-[25px] leading-none font-extrabold tracking-[-0.04em] sm:text-[52px] sm:leading-[0.95] sm:tracking-[-0.045em]">
-              <Amount quantity={values[figure]} decimals={decimals} fractionClass="text-[0.6em] sm:text-[0.58em]" />
+              <Amount quantity={split[figure]} decimals={decimals} fractionClass="text-[0.6em] sm:text-[0.58em]" />
             </p>
-            <p className={`mt-2 hidden text-[14px] leading-[1.4] sm:block ${caption}`}>{captions[figure]}</p>
+            {captions?.[figure] && <p className={`mt-2 hidden text-[14px] leading-[1.4] sm:block ${tileLooks[figure].caption}`}>{captions[figure]}</p>}
           </div>
         </div>
       ))}
     </div>
   );
 }
+
 
 /** The next vesting amount and date with one segment per pay period, or nothing when the stream does not vest on dates. */
 export function NextVesting({ datum, now }: { datum: PaymentStreamDatum; now: bigint }) {
@@ -168,6 +159,7 @@ const W = { left: 50, right: 520, top: 20, bottom: 250 };
 const monthYear = new Intl.DateTimeFormat("en-GB", { month: "short", year: "numeric" });
 const dayMonth = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
 
+
 /** Accrued as a straight line, vested as one step per pay period, a dot per payout and today's point, over the whole stream. */
 export function StreamChart({ datum, now, payouts, live }: { datum: PaymentStreamDatum; now: bigint; payouts: Payout[]; live: boolean }) {
   const { ticker, decimals } = assetInfo(datum.asset);
@@ -196,9 +188,9 @@ export function StreamChart({ datum, now, payouts, live }: { datum: PaymentStrea
   const fmt = (q: bigint) => formatAmount(q, decimals);
   const summary: [string, bigint][] = [
     [copy.balance.accruedOn(day), accruedNow],
-    [copy.figures.vested, vestedNow],
+    [copy.balance.vestedInTotal, vestedNow],
     [copy.figures.paid, datum.paid],
-    [copy.balance.payableNow, vestedNow - datum.paid],
+    [copy.figures.vested, vestedNow - datum.paid],
     [copy.balance.paidOnCancel, accruedNow - datum.paid],
   ];
 
@@ -287,10 +279,10 @@ export function StreamChart({ datum, now, payouts, live }: { datum: PaymentStrea
   );
 }
 
-/** The real-time balance of one stream: the accrued panel, the three tiles, the next vesting and the chart. */
+/** The real-time balance of one stream: the lead panel, the tiles after it, the next vesting and the chart. */
 export function RealtimeBalance({
   datum,
-  figures,
+  split,
   status,
   now,
   payouts,
@@ -298,7 +290,7 @@ export function RealtimeBalance({
   note,
 }: {
   datum: PaymentStreamDatum;
-  figures: Figures;
+  split: Split;
   status: Status;
   now: bigint;
   payouts: Payout[];
@@ -307,19 +299,17 @@ export function RealtimeBalance({
 }) {
   const { ticker, decimals } = assetInfo(datum.asset);
   const lastPayout = payouts.at(-1);
-  const periods = (datum.end - datum.start) / datum.payPeriod;
-  const done = periods === 0n ? 0n : (vested(datum, now) * periods) / datum.asset.total;
-  const [before, amount, after] = copy.balance.cancelNow(`${formatAmount(figures.accrued - figures.paid, decimals)} ${ticker}`);
+  const lead = leadOf(datum, status, split);
+  const order = ["accrued", "vested", "paid"] as const;
+  const tiles = order.slice(order.indexOf(lead) + 1) as ("vested" | "paid")[];
+  const [before, amount, after] = copy.balance.cancelNow(`${formatAmount(split.accrued + split.vested, decimals)} ${ticker}`);
   const captions = {
-    vested:
-      datum.payPeriod === 1000n || datum.kind.type === "clocked" ? copy.balance.vestsWithAccrued : copy.balance.periodsComplete(Number(done), Number(periods)),
     paid: lastPayout ? copy.balance.sentOn(formatDate(lastPayout.time)) : copy.balance.nothingPaid,
-    payable: figures.vested > figures.paid ? copy.balance.payableNext : copy.balance.nothingPayable,
   };
   return (
     <section className="grid items-stretch gap-[14px] sm:gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
       <div className="flex flex-col gap-[14px] sm:gap-4">
-        <Hero figures={figures} datum={datum} status={status}>
+        <Hero figure={lead} quantity={split[lead]} asset={datum.asset} pill={<StatusPill status={status} onPanel />}>
           {note ?? (
             <>
               {before}
@@ -328,7 +318,7 @@ export function RealtimeBalance({
             </>
           )}
         </Hero>
-        <Tiles figures={figures} decimals={decimals} captions={captions} />
+        {tiles.length > 0 && <Tiles split={split} figures={tiles} decimals={decimals} captions={captions} />}
         {live && <NextVesting datum={datum} now={now} />}
       </div>
       {datum.kind.type !== "clocked" && (

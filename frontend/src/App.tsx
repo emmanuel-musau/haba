@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import { CreateStream } from "./components/CreateStream";
 import { PayeeStream } from "./components/PayeeStream";
+import { Home } from "./components/Home";
 import { PublicStream } from "./components/PublicStream";
 import {
   Button,
@@ -45,7 +46,6 @@ function RoleView({ role }: { role: Role }) {
     return (
       <Message
         title={copy.states.notConnected.title}
-        body={copy.states.notConnected.body}
         action={<WalletConnect />}
       />
     );
@@ -143,17 +143,22 @@ function PayerView({
 
 export function App() {
   const id = useStreamId();
-  return id === null ? (
-    <RolePage />
-  ) : (
+  const role = useRole();
+  if (id !== null)
+    return (
+      <AppShell>
+        <PublicStream key={id} id={id} />
+      </AppShell>
+    );
+  if (role !== null) return <RolePage role={role} />;
+  return (
     <AppShell>
-      <PublicStream key={id} id={id} />
+      <Home />
     </AppShell>
   );
 }
 
-function RolePage() {
-  const role = useRole();
+function RolePage({ role }: { role: Role }) {
   return (
     <AppShell role={role}>
       {role !== "payer" && (

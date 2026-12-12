@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 
 import type { Role } from "./streams";
 
@@ -23,12 +23,8 @@ export function useStreamId(): string | null {
   return path.startsWith(BASE + "s/") ? path.slice(BASE.length + 2).toLowerCase() : null;
 }
 
-/** The role in the URL, `/<role>`; the payer view when there is none. */
-export function useRole(): Role {
+/** The role in the URL, `/<role>`, or null on the home page. */
+export function useRole(): Role | null {
   const path = usePath();
-  const role = roles.find((r) => path === BASE + r);
-  useEffect(() => {
-    if (!role) history.replaceState(null, "", BASE + "payer");
-  }, [role]);
-  return role ?? "payer";
+  return roles.find((r) => path === BASE + r) ?? null;
 }
