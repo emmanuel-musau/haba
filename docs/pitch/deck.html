@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Haba pitch</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #0e1119; --panel: #1a1f2c; --line: #2a3142; --muted: #9aa3b5; --paper: #f6f4ef;
+    --powder: #a9dce6; --peri: #bcbff7; --sand: #d9bfaa;
+  }
+  @page { size: 1920px 1080px; margin: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: var(--ink); color: var(--paper); font-family: "Plus Jakarta Sans", sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .slide { width: 1920px; height: 1080px; padding: 96px 120px; position: relative; overflow: hidden; page-break-after: always; display: flex; flex-direction: column; }
+  .slide:last-child { page-break-after: auto; }
+  .kicker { font-size: 22px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--powder); margin-bottom: 28px; }
+  h1 { font-size: 168px; font-weight: 800; letter-spacing: -.05em; line-height: .9; }
+  h2 { font-size: 76px; font-weight: 800; letter-spacing: -.04em; line-height: 1; max-width: 1500px; }
+  h3 { font-size: 34px; font-weight: 700; letter-spacing: -.02em; margin-bottom: 14px; }
+  p, li { font-size: 30px; line-height: 1.45; color: #d6dae3; }
+  .lead { font-size: 40px; line-height: 1.35; color: var(--paper); max-width: 1400px; margin-top: 40px; }
+  .src { position: absolute; left: 120px; bottom: 48px; font-size: 18px; color: var(--muted); }
+  .num { position: absolute; right: 120px; bottom: 48px; font-size: 18px; color: var(--muted); }
+  .grid { display: grid; gap: 28px; margin-top: 56px; }
+  .g2 { grid-template-columns: 1fr 1fr; } .g3 { grid-template-columns: repeat(3, 1fr); } .g4 { grid-template-columns: repeat(4, 1fr); }
+  .card { border-radius: 28px; padding: 40px 44px; background: var(--panel); }
+  .card p { font-size: 26px; }
+  .powder { background: var(--powder); } .peri { background: var(--peri); } .sand { background: var(--sand); }
+  .powder *, .peri *, .sand * { color: var(--ink); }
+  .pill { display: inline-block; font-size: 20px; font-weight: 600; padding: 8px 18px; border-radius: 999px; background: var(--ink); color: var(--paper) !important; margin-bottom: 22px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 48px; }
+  td, th { text-align: left; font-size: 27px; padding: 20px 24px 20px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 20px; color: var(--muted); font-weight: 600; letter-spacing: .1em; text-transform: uppercase; }
+  td:first-child { font-weight: 700; color: var(--paper); width: 30%; }
+  .big { font-size: 140px; font-weight: 800; letter-spacing: -.05em; line-height: 1; }
+  .shot { border-radius: 24px; border: 1px solid var(--line); width: 100%; display: block; }
+  .row { display: flex; gap: 64px; align-items: center; flex: 1; }
+  .proverb { font-size: 34px; color: var(--sand); font-style: italic; margin-top: 36px; }
+  .bar { height: 14px; border-radius: 999px; background: linear-gradient(90deg, var(--powder), var(--peri) 60%, var(--sand)); width: 720px; margin-top: 64px; }
+  ul { list-style: none; } li { padding-left: 34px; position: relative; margin-bottom: 14px; }
+  li::before { content: ""; position: absolute; left: 0; top: 18px; width: 14px; height: 14px; border-radius: 4px; background: var(--peri); }
+  .mono { font-family: ui-monospace, Menlo, monospace; font-size: 22px; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<section class="slide" style="justify-content:center">
+  <div class="kicker">DevEx Hackathon · alwaystrue × IOG · December 2026</div>
+  <h1>Haba</h1>
+  <p class="lead">Payment streams on Cardano. Pay builds up every second, vests each pay period and pays out on its own.</p>
+  <p class="proverb">Haba na haba hujaza kibaba. Little by little fills the pot.</p>
+  <div class="bar"></div>
+</section>
+
+<section class="slide">
+  <div class="kicker">The problem</div>
+  <h2>Work is done every day. Pay arrives in lumps, after the fact.</h2>
+  <div class="grid g2">
+    <div class="card"><h3>The payee carries the risk</h3><p>A contractor works a month, invoices, and waits. If the payer stalls or disappears, the work is already done.</p></div>
+    <div class="card"><h3>The payer carries the risk</h3><p>Paying up front means trusting that the work will follow. If it does not, getting money back is a negotiation.</p></div>
+  </div>
+  <div class="grid g3" style="margin-top:28px">
+    <div class="card"><p>Catalyst proposals with "payroll" in the title: <b style="color:var(--paper)">0 of 4 funded</b></p></div>
+    <div class="card"><p>ContractsLibrary's candidate tracker lists streaming as <b style="color:var(--paper)">not yet built</b></p></div>
+    <div class="card"><p>Stablecoins on Cardano: <b style="color:var(--paper)">about $55.6M</b>, with no native way to stream them as pay</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">How Haba works</div>
+  <h2>One escrow per stream. The contract decides who gets what, to the second.</h2>
+  <div class="grid g4">
+    <div class="card powder"><span class="pill">1</span><h3>Earned pay is final</h3><p>The payer can pause or end a stream, but never take back what was earned.</p></div>
+    <div class="card peri"><span class="pill">2</span><h3>Pay arrives on its own</h3><p>Vested pay goes to the payee's address on schedule. No claim, and anyone can send it.</p></div>
+    <div class="card sand"><span class="pill">3</span><h3>The chain is the record</h3><p>No server, no database. Every figure comes from the stream's terms and the time.</p></div>
+    <div class="card"><span class="pill" style="background:var(--peri);color:var(--ink)!important">4</span><h3>Limits are written down</h3><p>Open findings sit next to the features.</p></div>
+  </div>
+  <p style="margin-top:48px">ADA or any Cardano native token. Payer, payee or guardian can be a wallet, a multisig or a DAO script.</p>
+</section>
+
+<section class="slide">
+  <div class="kicker">Two kinds of stream</div>
+  <h2>Salaries and hours, on the same contract.</h2>
+  <div class="grid g2">
+    <div class="card powder"><span class="pill">Scheduled</span><h3>Salaries, retainers, grants, vesting</h3><p>Pay builds up every second and vests each pay period: every second, weekly, every epoch or monthly. The payer can top up to extend it. Bulk create from one CSV, up to 19 streams per transaction.</p></div>
+    <div class="card peri"><span class="pill">Hourly</span><h3>Shifts, freelance and contract hours</h3><p>The payer funds hours at a set rate. The payee clocks in and out from their own wallet and earns only while clocked in. A forgotten session counts for at most 24 hours. Unworked funds return to the payer at the end.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Live on preprod</div>
+  <div class="row">
+    <div style="flex:0 0 1100px"><img class="shot" src="assets/stream.png" alt="A Haba payment stream page on preprod"></div>
+    <div>
+      <h2 style="font-size:60px">A stream's page, read straight from the chain.</h2>
+      <p style="margin-top:32px">"Every epoch" demo stream: 1,000 tUSDCx vested at the epoch boundary and was sent to the payee on 12 Dec with no claim.</p>
+      <p style="margin-top:20px">Accrued, vested and paid are shown apart, with what the payee would receive if the stream were cancelled now.</p>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Built like Cardano</div>
+  <h2>Each rule borrows from how Cardano already pays people.</h2>
+  <table>
+    <tr><th>Haba</th><th>Cardano</th></tr>
+    <tr><td>Pay vests each period, paid every epoch</td><td>Staking rewards paid at each epoch boundary</td></tr>
+    <tr><td>Pay arrives without a claim</td><td>Rewards credited without a claim</td></tr>
+    <tr><td>Anyone can send a payout for a tip</td><td>Block producers earn fees for including transactions</td></tr>
+    <tr><td>Payouts spread over an hour</td><td>Reward calculation pulsed across the epoch</td></tr>
+    <tr><td>Fee changes wait 24 hours</td><td>Parameter changes enacted at the next epoch</td></tr>
+  </table>
+</section>
+
+<section class="slide">
+  <div class="kicker">Built on ContractsLibrary</div>
+  <h2>Reuse the library. Add only what streaming needs.</h2>
+  <div class="grid g2">
+    <div class="card"><h3>From ContractsLibrary v0.2.0</h3><ul>
+      <li><b>vested_quantity</b> for earned and vested, floored, never over-released</li>
+      <li><b>is_authorized</b> for payer, payee and guardian, key or script</li>
+      <li><b>Settings</b> for the fee rate and treasury, with delayed changes</li>
+    </ul></div>
+    <div class="card"><h3>New in Haba</h3><ul>
+      <li>Pause, resume and a cancel split to the second</li>
+      <li>Automatic payouts by any payout agent, fee capped per stream</li>
+      <li>Hourly streams with clock in and clock out</li>
+      <li>Stream IDs minted at create, burned at the last payout</li>
+    </ul></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Proof it works</div>
+  <h2>A fresh clone builds and passes every test.</h2>
+  <div class="grid g4">
+    <div class="card powder"><div class="big">140</div><p>on-chain tests, 0 failed</p></div>
+    <div class="card peri"><div class="big">41</div><p>devnet end-to-end tests, 0 skipped</p></div>
+    <div class="card sand"><div class="big">37</div><p>off-chain and app unit tests</p></div>
+    <div class="card"><div class="big" style="color:var(--powder)">7</div><p>streams open on preprod today</p></div>
+  </div>
+  <p style="margin-top:48px">Script on preprod: <span class="mono" style="font-size:26px">73c636955b1bbedcc0c017100b14b938d42973146e3c7d877ac13221</span></p>
+</section>
+
+<section class="slide">
+  <div class="kicker">Business model</div>
+  <h2>0.5% once, at create. Payouts are free.</h2>
+  <div class="grid g3">
+    <div class="card powder"><span class="pill">Protocol fee</span><p>50 basis points of the streamed total, paid by the payer to the treasury when the stream is created. The contract caps it at 1%.</p></div>
+    <div class="card peri"><span class="pill">Fixed for life</span><p>A stream's fee is set at create and never changes. A new rate needs 24 hours' public notice on chain.</p></div>
+    <div class="card sand"><span class="pill">Near-zero running cost</span><p>No servers or database. Payout agents are paid from each stream's refundable deposit, not by Haba.</p></div>
+  </div>
+  <table>
+    <tr><th>Streamed through Haba in a year</th><th>Protocol revenue at 0.5%</th></tr>
+    <tr><td>$1,000,000</td><td>$5,000</td></tr>
+    <tr><td>$10,000,000</td><td>$50,000</td></tr>
+    <tr><td>$50,000,000</td><td>$250,000</td></tr>
+  </table>
+</section>
+
+<section class="slide">
+  <div class="kicker">Who it is for first</div>
+  <h2>Teams that already pay people over time, on Cardano.</h2>
+  <div class="grid g3">
+    <div class="card"><h3>Maintainer contracts</h3><p>A 12-month open-source contract as one stream. At 0.5%, a $60,000 contract pays a $300 fee, and the maintainer is paid every epoch without invoicing.</p></div>
+    <div class="card"><h3>Cardano builders</h3><p>Product teams paying engineers and contractors in ADA or a stablecoin, from a multisig or a treasury script.</p></div>
+    <div class="card"><h3>Grants and DAOs</h3><p>Milestone money released as it is earned, with a guardian who can pause a stream while a dispute is settled.</p></div>
+  </div>
+  <p style="margin-top:56px">Built by a Cardano maintainer who is paid on a contract: the product started from that need.</p>
+</section>
+
+<section class="slide">
+  <div class="kicker">Limits and next steps</div>
+  <h2>What stands between preprod and mainnet.</h2>
+  <div class="grid g2">
+    <div class="card"><h3>Known limits</h3><ul>
+      <li>Unaudited. ContractsLibrary is pre-release</li>
+      <li>The protocol fee output is untagged. It must be fixed before a second script version or mainnet</li>
+      <li>The app reads streams from a public indexer, with no own index</li>
+    </ul></div>
+    <div class="card powder"><h3>Next</h3><ul>
+      <li>An external audit</li>
+      <li>An indexer for streams and history</li>
+      <li>Private amounts</li>
+      <li>Mainnet, with first pilot payers</li>
+    </ul></div>
+  </div>
+</section>
+
+<section class="slide" style="justify-content:center">
+  <div class="kicker">Haba</div>
+  <h2 style="font-size:96px">Pay that is earned every second should be paid that way.</h2>
+  <p class="lead">github.com/emmanuel-musau/haba</p>
+  <p style="margin-top:16px;color:var(--muted)">Emmanuel Mutisya · Community Maintainer, Evolution SDK (Intersect)</p>
+  <div class="bar"></div>
+</section>
+
+</body>
+</html>
