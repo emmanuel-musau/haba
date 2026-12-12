@@ -46,6 +46,8 @@ export type CreateOptions = {
   version: Pick<ScriptVersion, "scriptHash" | "reference">;
   /** A script payer, authorising the create in place of the wallet's key. */
   authorizer?: Authorizer;
+  /** Receives unearned funds and the reserve, and gives the escrows its stake credential; the wallet's address when left out, required with `authorizer`. */
+  refundTo?: string;
   /** Signers besides the wallet, such as the other keys of a native multisig. */
   cosigners?: Signer[];
 };
@@ -60,27 +62,31 @@ export const settingsUtxo = async (provider: IFetcher, settings: CreateOptions["
 
 /**
  * Creates one escrow per row in one transaction authorised by the wallet's key or `authorizer`, at the payment stream address with the
- * wallet's stake credential (D12), and pays the protocol fee to the treasury (D11). Returns the IDs in row order.
+ * stake credential of `refundTo` (D12), and pays the protocol fee to the treasury (D11). Returns the IDs in row order.
  */
 export async function createStreams(
   chain: Chain,
   rows: StreamRow[],
-  { asset, settings, version, authorizer, cosigners }: CreateOptions,
+  { asset, settings, version, authorizer, refundTo: refundOption, cosigners }: CreateOptions,
 ): Promise<{ txHash: string; ids: string[] }> {
   if (rows.length === 0) throw new Error("No payment streams to create");
   const labels = rows.map((r) => r.label ?? "");
   const long = labels.find((l) => new TextEncoder().encode(l).length > 64);
   if (long !== undefined) throw new Error(`A label is at most 64 bytes: ${long}`);
 
+  if (authorizer && !refundOption) throw new Error("A script payer needs a refundTo address");
+
   const { provider, wallet } = chain;
   const script = scriptOf([version], version.scriptHash);
-  const refundTo = await wallet.getChangeAddress();
-  const own = deserializeAddress(refundTo);
-  const payer: Credential = authorizer ? { type: "script", hash: authorizerHash(authorizer) } : { type: "key", hash: own.pubKeyHash };
+  const walletAddress = await wallet.getChangeAddress();
+  const refundTo = refundOption ?? walletAddress;
+  const payer: Credential = authorizer
+    ? { type: "script", hash: authorizerHash(authorizer) }
+    : { type: "key", hash: deserializeAddress(walletAddress).pubKeyHash };
   const networkId = networkIdOf(refundTo);
-  const stake = own.stakeCredentialHash || own.stakeScriptCredentialHash;
+  const refund = deserializeAddress(refundTo);
   const escrowAddress = serializeAddressObj(
-    scriptAddress(version.scriptHash, stake, !!own.stakeScriptCredentialHash),
+    scriptAddress(version.scriptHash, refund.stakeCredentialHash || refund.stakeScriptCredentialHash, !!refund.stakeScriptCredentialHash),
     networkId,
   );
 
@@ -88,7 +94,7 @@ export async function createStreams(
   if (!settingsNow?.output.plutusData) throw new Error("The fee settings are not on chain");
   const fee = feeConfigFromData(deserializeDatum<any>(settingsNow.output.plutusData).fields[0], networkId);
 
-  const [seed] = await provider.fetchAddressUTxOs(refundTo);
+  const [seed] = await provider.fetchAddressUTxOs(walletAddress);
   if (!seed) throw new Error("The payer's wallet has no UTxOs");
   const ids = rows.map((_, i) => paymentStreamId(seed.input, i));
 
