@@ -1,5 +1,5 @@
 import { bech32 } from "bech32";
-import { hexToBytes, KoiosProvider, type UTxO, YaciProvider } from "@meshsdk/core";
+import { deserializeAddress, hexToBytes, KoiosProvider, type UTxO, YaciProvider } from "@meshsdk/core";
 
 import { paymentStreamId } from "./create.js";
 import { type Credential, mintRedeemerFromData, type PaymentStreamDatum, spendRedeemerFromData, type SpendRedeemer } from "./datum.js";
@@ -22,6 +22,8 @@ export type StreamEvent = {
   received: bigint;
   /** The escrow's datum after the transaction; null once the ID is burned. */
   datum: PaymentStreamDatum | null;
+  /** The address of the first input outside the script, which paid for the transaction; null when it has none. */
+  submittedBy: string | null;
 };
 
 type ChainTx = {
@@ -173,7 +175,8 @@ const indexer = (provider: ReadProvider): Indexer => (provider instanceof KoiosP
 const escrows = (utxos: UTxO[]) =>
   utxos.map((u) => readEscrow(u, networkIdOf(u.output.address))).filter((e): e is Escrow => e !== null);
 
-const sameCredential = (a: Credential | null, b: Credential) => a?.type === b.type && a.hash === b.hash;
+/** Whether `a` is the credential `b`. */
+export const sameCredential = (a: Credential | null, b: Credential) => a?.type === b.type && a.hash === b.hash;
 
 /** Every open payment stream of the versions, found by scanning the script credentials' UTxOs. */
 export const openStreams = async (provider: ReadProvider, { versions }: ReadOptions): Promise<Escrow[]> => {
@@ -242,7 +245,8 @@ export async function history(provider: ReadProvider, id: string, opts: ReadOpti
       .filter((u) => u.output.address === payee && u.output.plutusData === tag)
       .reduce((sum, u) => sum + BigInt(u.output.amount.find((a) => a.unit === unit)?.quantity ?? 0), 0n);
     const action = before ? spendRedeemerFromData(tx.spends.get(refKey(before.utxo.input))) : "Create";
-    return { txHash: tx.hash, time, action, received, datum: after?.datum ?? null };
+    const submittedBy = tx.inputs.find((u) => deserializeAddress(u.output.address).scriptHash !== found.scriptHash)?.output.address ?? null;
+    return { txHash: tx.hash, time, action, received, datum: after?.datum ?? null, submittedBy };
   });
 }
 

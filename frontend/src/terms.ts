@@ -156,20 +156,37 @@ const count = (n: bigint, unit: string) => (n === 1n ? unit : `${n} ${unit}s`);
 const duration = (ms: bigint) =>
   ms % DAY_MS === 0n ? count(ms / DAY_MS, "day") : ms % HOUR_MS === 0n ? count(ms / HOUR_MS, "hour") : count(ms / 1000n, "second");
 
+type NamedPeriod = Exclude<keyof typeof copy.tx.perPeriod, "hour">;
+
+/** The named pay period `payPeriod` is, or null for any other length. */
+function namedPeriod(payPeriod: bigint): NamedPeriod | null {
+  const named: [bigint, NamedPeriod][] = [
+    [1000n, "second"],
+    [WEEK_MS, "week"],
+    [epochSchedule(network, 0n, 1n).payPeriod, "epoch"],
+    [MONTH_MS, "month"],
+  ];
+  return named.find(([ms]) => ms === payPeriod)?.[1] ?? null;
+}
+
+const periodLabels: Record<NamedPeriod, string> = {
+  second: copy.create.everySecond,
+  week: copy.create.weekly,
+  epoch: copy.create.everyFiveDays,
+  month: copy.create.monthly,
+};
+
+/** A stream's pay period as the create form names it, such as "Weekly". */
+export function payPeriodOf(d: PaymentStreamDatum): string {
+  const named = namedPeriod(d.payPeriod);
+  return named ? periodLabels[named] : copy.tx.every(duration(d.payPeriod));
+}
+
 /** How much a stream vests and how often, such as "1,000.00 tUSDCx a month"; an hourly stream's hourly rate. */
 export function rateOf(d: PaymentStreamDatum): string {
   if (d.kind.type === "clocked") return copy.tx.hourlyRate(formatAsset((d.asset.total * HOUR_MS) / d.kind.workMs, d.asset));
   const per = (d.asset.total * d.payPeriod) / (d.end - d.start);
-  const epochMs = epochSchedule(network, 0n, 1n).payPeriod;
-  const period =
-    d.payPeriod === 1000n
-      ? copy.tx.perPeriod.second
-      : d.payPeriod === WEEK_MS
-        ? copy.tx.perPeriod.week
-        : d.payPeriod === epochMs
-          ? copy.tx.perPeriod.epoch
-          : d.payPeriod === MONTH_MS
-            ? copy.tx.perPeriod.month
-            : copy.tx.every(duration(d.payPeriod));
+  const named = namedPeriod(d.payPeriod);
+  const period = named ? copy.tx.perPeriod[named] : copy.tx.every(duration(d.payPeriod));
   return `${formatAsset(per, d.asset, d.payPeriod === 1000n ? 6 : 2)} ${period}`;
 }

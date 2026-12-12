@@ -2,7 +2,7 @@ import { type ReactNode, useState } from "react";
 
 import { copy } from "../copy";
 import { shortAddress } from "../format";
-import { navigate, roles } from "../route";
+import { navigate, roles, streamPath } from "../route";
 import type { Role } from "../streams";
 import { useWallet } from "../wallet";
 import { Button } from "./States";
@@ -97,14 +97,24 @@ function AccountMenu({ address }: { address: string }) {
   );
 }
 
-export function AppShell({ role, children }: { role: Role; children: ReactNode }) {
+/** A link to payment stream `id`'s public page. */
+export function StreamLink({ id, className = "underline", children }: { id: string; className?: string; children: ReactNode }) {
+  return (
+    <a href={import.meta.env.BASE_URL + streamPath(id)} onClick={(e) => (e.preventDefault(), navigate(streamPath(id)))} className={className}>
+      {children}
+    </a>
+  );
+}
+
+/** The page frame; without `role`, the brand alone, for pages that need no wallet. */
+export function AppShell({ role, children }: { role?: Role; children: ReactNode }) {
   const { state } = useWallet();
   return (
     <div className="mx-auto flex min-h-screen max-w-[90rem] flex-col gap-8 px-4 py-6 sm:px-8">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <span className="font-display text-title-m font-extrabold">{copy.everywhere.brand}</span>
-        <RoleSwitch role={role} />
-        {state.status === "connected" ? <AccountMenu address={state.address} /> : <WalletConnect />}
+        {role && <RoleSwitch role={role} />}
+        {role && (state.status === "connected" ? <AccountMenu address={state.address} /> : <WalletConnect />)}
       </header>
       <main className="flex flex-col gap-6">{children}</main>
     </div>

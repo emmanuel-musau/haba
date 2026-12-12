@@ -34,13 +34,14 @@ describe("nextVesting", () => {
 describe("statementCsv", () => {
   it("writes one row per history event with a running paid total", () => {
     const events: StreamEvent[] = [
-      { txHash: "aa", time: 0, action: "Create", received: 0n, datum },
+      { txHash: "aa", time: 0, action: "Create", received: 0n, datum, submittedBy: null },
       {
         txHash: "bb",
         time: 86_400_000,
         action: "Payout",
         received: 1_500_000n,
         datum: { ...datum, paid: 1_500_000n },
+        submittedBy: null,
       },
       {
         txHash: "cc",
@@ -48,6 +49,7 @@ describe("statementCsv", () => {
         action: "Cancel",
         received: 500_000n,
         datum: null,
+        submittedBy: null,
       },
     ];
     expect(statementCsv(events, 6).split("\n")).toEqual([
