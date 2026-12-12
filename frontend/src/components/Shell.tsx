@@ -100,7 +100,7 @@ function AccountMenu({ address }: { address: string }) {
 export function AppShell({ role, children }: { role: Role; children: ReactNode }) {
   const { state } = useWallet();
   return (
-    <div className="mx-auto flex min-h-screen max-w-6xl flex-col gap-8 px-4 py-6 sm:px-8">
+    <div className="mx-auto flex min-h-screen max-w-[90rem] flex-col gap-8 px-4 py-6 sm:px-8">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <span className="font-display text-title-m font-extrabold">{copy.everywhere.brand}</span>
         <RoleSwitch role={role} />

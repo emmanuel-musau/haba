@@ -1,8 +1,9 @@
-import { BrowserWallet, deserializeAddress } from "@meshsdk/core";
+import { BrowserWallet } from "@meshsdk/core";
 import type { Credential } from "haba-off-chain";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
 import { networkId } from "./chain";
+import { credentialOf } from "./terms";
 
 type Installed = Awaited<ReturnType<typeof BrowserWallet.getAvailableWallets>>[number];
 
@@ -24,11 +25,6 @@ type WalletContext = {
 };
 
 const Context = createContext<WalletContext | null>(null);
-
-function credentialOf(address: string): Credential {
-  const { pubKeyHash, scriptHash } = deserializeAddress(address);
-  return pubKeyHash ? { type: "key", hash: pubKeyHash } : { type: "script", hash: scriptHash };
-}
 
 async function open(name: string, wallet: BrowserWallet): Promise<WalletState> {
   if ((await wallet.getNetworkId()) !== networkId) return { status: "wrong-network", name };

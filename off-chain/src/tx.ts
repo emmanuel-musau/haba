@@ -1,11 +1,12 @@
 import {
   BlockInfo,
+  BuiltTx,
   certificate,
   deserializeAddress,
   guard,
   IFetcher,
   ISubmitter,
-  MeshWallet,
+  MeshFormatWallet,
   NativeScript,
   NetworkInput,
   PlutusScript,
@@ -18,11 +19,15 @@ import {
 
 import { constant } from "./earned.js";
 
-/** A provider, the network to build for, and the wallet that signs and pays. */
+/** A provider, the network to build for, and the wallet that signs and pays: a `MeshWallet` or a browser wallet. */
 export type Chain = {
   provider: IFetcher & ISubmitter & { fetchLatestBlock(): Promise<BlockInfo> };
   network: NetworkInput;
-  wallet: MeshWallet;
+  wallet: MeshFormatWallet & Signer;
+  /** Sees each transaction once built and before the wallet signs it; throwing stops it unsigned. */
+  review?: (built: BuiltTx) => Promise<void>;
+  /** Told the hash of each transaction once submitted, before it is included. */
+  submitted?: (txHash: string) => void;
 };
 
 /** A script credential, which authorises by a withdrawal of 0 from its registered stake credential (D8). */
@@ -35,15 +40,17 @@ export type Authorizer =
       registerRedeemer?: RedeemerInput;
     };
 
-/** Builds `parts` paid for by `wallet`, signs with it and `cosigners`, submits and waits for inclusion. */
+/** Builds `parts` paid for by `wallet`, has `review` see it, signs with the wallet and `cosigners`, submits and waits for inclusion. */
 export async function send(
-  { provider, network, wallet }: Chain,
+  { provider, network, wallet, review, submitted }: Chain,
   parts: Parameters<TxBuilder["build"]>[0],
   cosigners: Signer[] = [],
 ): Promise<string> {
   const built = await new TxBuilder({ network, provider }).build(parts, { payer: wallet });
+  await review?.(built);
   await built.sign(cosigners.length > 0 ? { signers: [wallet, ...cosigners] } : undefined);
   await built.submit();
+  submitted?.(built.txHash);
   await built.awaitInclusion();
   return built.txHash;
 }

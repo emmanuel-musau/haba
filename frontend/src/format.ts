@@ -26,3 +26,30 @@ export function amountParts(quantity: bigint, decimals: number, places: number):
 export const shortHex = (hex: string) => `${hex.slice(0, 8)}…${hex.slice(-6)}`;
 
 export const shortAddress = (address: string) => `${address.slice(0, 12)}…${address.slice(-6)}`;
+
+/** `quantity` as text in whole units with `places` decimals. */
+export const formatAmount = (quantity: bigint, decimals: number, places = 2) => {
+  const { whole, fraction } = amountParts(quantity, decimals, places);
+  return whole + fraction;
+};
+
+/** `quantity` with its ticker, such as "1,000.00 tUSDCx". */
+export const formatAsset = (quantity: bigint, asset: Asset, places = 2) => {
+  const { ticker, decimals } = assetInfo(asset);
+  return `${formatAmount(quantity, decimals, places)} ${ticker}`;
+};
+
+/** Text such as "1,250.5" as a quantity with `decimals`, or null when it is not a positive amount with at most `decimals` places. */
+export function parseAmount(text: string, decimals: number): bigint | null {
+  const match = /^(\d+)(?:\.(\d*))?$/.exec(text.trim().replaceAll(",", ""));
+  if (!match || (match[2] ?? "").length > decimals) return null;
+  const quantity = BigInt(match[1]!) * 10n ** BigInt(decimals) + BigInt((match[2] ?? "").padEnd(decimals, "0") || "0");
+  return quantity > 0n ? quantity : null;
+}
+
+const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
+const timeFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true });
+
+export const formatDate = (ms: bigint) => dateFormat.format(new Date(Number(ms)));
+
+export const formatDateTime = (ms: bigint) => timeFormat.format(new Date(Number(ms)));
