@@ -84,11 +84,11 @@ function koios(provider: KoiosProvider): Indexer {
             _tx_hashes: hashes.slice(i, i + 50),
             _inputs: true,
             _metadata: true,
-            _assets: false,
+            _assets: true,
             _withdrawals: false,
             _certs: false,
             _scripts: true,
-            _bytecode: false,
+            _bytecode: true,
           })),
         );
       }

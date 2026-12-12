@@ -22,13 +22,18 @@ export async function payDue(chain: Chain & { provider: ReadProvider }, { spread
 }
 
 /** The network `env` points at: the devnet when ../.env names an indexer, else Koios's preprod. */
-function targetOf(env: Env): Target {
+export function targetOf(env: Env): Target {
   if (env.provider.kind === "yaci") return "devnet";
   if (env.network === "preprod") return "preprod";
   throw new Error(`The payout agent runs on the devnet or preprod, not ${env.network}`);
 }
 
-const log = (...line: unknown[]) => console.log(new Date().toISOString(), ...line);
+/** `e`'s message with its cause's. */
+export const describe = (e: unknown) =>
+  e instanceof Error ? `${e.message}${e.cause instanceof Error ? `: ${e.cause.message}` : ""}` : e;
+
+/** Prints `line` after the time. */
+export const log = (...line: unknown[]) => console.log(new Date().toISOString(), ...line);
 
 async function main(args: string[]) {
   const loaded = loadEnv();
@@ -49,7 +54,7 @@ async function main(args: string[]) {
       log(`${ids.length} payment streams paid`);
     } catch (e) {
       if (e instanceof PayoutError) for (const hash of e.txHashes) log(`paid ${hash}`);
-      log(e instanceof Error ? `${e.message}${e.cause instanceof Error ? `: ${e.cause.message}` : ""}` : e);
+      log(describe(e));
       if (args.includes("--once")) process.exit(1);
     }
     if (args.includes("--once")) return;

@@ -82,7 +82,7 @@ export async function forcePayout(
 ) {
   const { provider, network, wallet } = chain;
   const read = escrows.map((u) => readEscrow(u, 0)!);
-  const { lower, part } = validityBounds(chain, validForMs);
+  const { lower, part } = await validityBounds(chain, validForMs);
   const units = { mem: "5000000", steps: "2000000000" };
   const amounts = read.map((e) => amount(e, lower));
   const parts = payoutParts(read, amounts, { versions, lower, agentFee: constant("agent_fee_lovelace") }).map((p) =>

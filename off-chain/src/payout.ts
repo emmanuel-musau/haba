@@ -109,7 +109,7 @@ export async function payout(
     throw new Error(`The agent fee is at most ${constant("agent_fee_lovelace")} lovelace per payment stream`);
   }
   const networkId = networkIdOf(await chain.wallet.getChangeAddress());
-  const startedAt = validityBounds(chain, validForMs).lower;
+  const startedAt = (await validityBounds(chain, validForMs)).lower;
   const due = escrows
     .map((utxo) => readEscrow(utxo, networkId))
     .filter((e): e is Escrow => e !== null && payoutDue(e.datum, startedAt));
@@ -119,7 +119,7 @@ export async function payout(
   const ids: string[] = [];
   const failures: unknown[] = [];
   for (const batch of batches(due, (d) => d.scriptHash, maxPerTx)) {
-    const { lower, part } = validityBounds(chain, validForMs);
+    const { lower, part } = await validityBounds(chain, validForMs);
     const amounts = batch.map(({ datum }) => vested(datum, lower) - datum.paid);
     try {
       txHashes.push(await send(chain, [...payoutParts(batch, amounts, { versions, lower, agentFee }), part]));
