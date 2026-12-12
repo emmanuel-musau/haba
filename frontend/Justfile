@@ -19,6 +19,7 @@ build: _install
 
 test: _install
     @npm run --silent typecheck
+    @npm run --silent test
 
 clean:
     @rm -rf node_modules dist

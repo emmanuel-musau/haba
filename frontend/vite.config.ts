@@ -27,5 +27,6 @@ export default defineConfig(({ mode }) => {
       alias: { "haba-off-chain": fileURLToPath(new URL("../off-chain/src/index.ts", import.meta.url)) },
       dedupe: ["@meshsdk/core"],
     },
+    test: { setupFiles: ["src/test.setup.ts"] },
   };
 });

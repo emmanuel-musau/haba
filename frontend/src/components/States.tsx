@@ -6,16 +6,29 @@ export function Panel({ children, className = "" }: { children: ReactNode; class
   return <section className={`rounded-panel bg-surface p-8 ${className}`}>{children}</section>;
 }
 
-export function Button({ children, onClick, variant = "primary" }: { children: ReactNode; onClick(): void; variant?: "primary" | "quiet" }) {
+export function Button({
+  children,
+  onClick,
+  variant = "primary",
+  disabled = false,
+}: {
+  children: ReactNode;
+  onClick(): void;
+  variant?: "primary" | "quiet" | "danger";
+  disabled?: boolean;
+}) {
   const look =
     variant === "primary"
       ? "bg-text text-bg hover:opacity-90"
-      : "border border-border-strong text-text hover:bg-bg";
+      : variant === "danger"
+        ? "border border-danger text-danger hover:bg-bg"
+        : "border border-border-strong text-text hover:bg-bg";
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`min-h-11 rounded-pill px-5 text-small font-semibold transition-opacity duration-[120ms] ease-out-quart ${look}`}
+      disabled={disabled}
+      className={`min-h-11 rounded-pill px-5 text-small font-semibold transition-opacity duration-[120ms] ease-out-quart disabled:cursor-not-allowed disabled:opacity-50 ${look}`}
     >
       {children}
     </button>

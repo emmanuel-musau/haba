@@ -1,4 +1,4 @@
-import { type Escrow, nextVestingDate, streamsByGuardian, streamsByPayee, streamsByPayer } from "haba-off-chain";
+import { type Escrow, label, nextVestingDate, streamsByGuardian, streamsByPayee, streamsByPayer } from "haba-off-chain";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { provider, readOptions } from "./chain";
@@ -65,4 +65,26 @@ export function useStreams(role: Role, connected: Connected | null, onRefresh?: 
   }, [state.streams, refresh]);
 
   return { ...state, refresh };
+}
+
+const references = new Map<string, Promise<string>>();
+
+/** The reference each stream was created with, by ID, read once a session; absent while it loads or when the read fails. */
+export function useReferences(ids: string[]): Record<string, string> {
+  const [known, setKnown] = useState<Record<string, string>>({});
+  const key = ids.join(",");
+  useEffect(() => {
+    let live = true;
+    for (const id of ids) {
+      if (!references.has(id)) references.set(id, label(provider, id, readOptions).catch((e) => (references.delete(id), Promise.reject(e))));
+      references.get(id)!.then(
+        (text) => live && setKnown((k) => (k[id] === text ? k : { ...k, [id]: text })),
+        () => {},
+      );
+    }
+    return () => {
+      live = false;
+    };
+  }, [key]);
+  return known;
 }

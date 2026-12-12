@@ -26,6 +26,9 @@ export type ScriptVersion = Pick<PaymentStreamVersion, "scriptHash" | "rewardAdd
 /** A payment stream escrow UTxO with its script hash, ID and decoded datum. */
 export type Escrow = { utxo: UTxO; scriptHash: string; id: string; datum: PaymentStreamDatum };
 
+/** The labels of the outputs the builders make, which a built transaction's `outputs` carry. */
+export const outputLabels = { escrow: "escrow", payee: "payee", refund: "refund", fee: "fee" } as const;
+
 export const networkIdOf = (address: string): 0 | 1 => (address.startsWith("addr_test1") ? 0 : 1);
 
 export const lovelaceOf = (utxo: UTxO) =>
@@ -80,6 +83,7 @@ export function escrowOutput(address: string, scriptHash: string, id: string, da
     address,
     value: { lovelace, ...(!isAda && { [unit]: datum.asset.total - datum.paid }), [scriptHash + id]: 1n },
     datum: { type: "inline", data: { type: "CBOR", content: encodePaymentStreamDatum(datum) } },
+    label: outputLabels.escrow,
   });
 }
 
@@ -95,12 +99,19 @@ export function payeeOutput(datum: PaymentStreamDatum, id: string, amount: bigin
   const lovelace = isAda && amount > minCoin ? amount : minCoin;
   return {
     lovelace,
-    outputs: [output({ address: datum.payee, value: { lovelace, ...(!isAda && { [unit]: amount }) }, datum: tag(id) })],
+    outputs: [
+      output({ address: datum.payee, value: { lovelace, ...(!isAda && { [unit]: amount }) }, datum: tag(id), label: outputLabels.payee }),
+    ],
   };
 }
 
 /** The tagged output returning `lovelace` and `rest` of the asset to `refund_to`. */
 export function refundOutput(datum: PaymentStreamDatum, id: string, lovelace: bigint, rest: bigint) {
   const { isAda, unit } = unitOf(datum.asset);
-  return output({ address: datum.refundTo, value: { lovelace, ...(!isAda && rest > 0n && { [unit]: rest }) }, datum: tag(id) });
+  return output({
+    address: datum.refundTo,
+    value: { lovelace, ...(!isAda && rest > 0n && { [unit]: rest }) },
+    datum: tag(id),
+    label: outputLabels.refund,
+  });
 }

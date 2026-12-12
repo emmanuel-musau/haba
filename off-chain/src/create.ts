@@ -22,7 +22,7 @@ import {
 import { type Credential, feeConfigFromData, mintRedeemerToData, type PaymentStreamDatum } from "./datum.js";
 import type { Deployment } from "./deploy.js";
 import { reserveRequired } from "./earned.js";
-import { escrowOutput, networkIdOf, type ScriptVersion, scriptOf, unitOf } from "./escrow.js";
+import { escrowOutput, networkIdOf, outputLabels, type ScriptVersion, scriptOf, unitOf } from "./escrow.js";
 import { authorization, type Authorizer, authorizerHash, type Chain, send } from "./tx.js";
 
 type Ref = { txHash: string; outputIndex: number };
@@ -51,6 +51,31 @@ export type CreateOptions = {
   /** Signers besides the wallet, such as the other keys of a native multisig. */
   cosigners?: Signer[];
 };
+
+/** The datum a create gives `row`, paid by `payer` in `asset`. */
+export const streamDatum = (
+  row: StreamRow,
+  asset: CreateOptions["asset"],
+  payer: Credential,
+  refundTo: string,
+): PaymentStreamDatum => ({
+  payer,
+  refundTo,
+  payee: row.payee,
+  guardian: row.guardian === undefined ? payer : row.guardian,
+  asset: { ...asset, total: row.total },
+  start: row.start,
+  end: row.end,
+  payPeriod: row.workMs === undefined ? row.payPeriod : 1000n,
+  pausedAt: row.workMs === undefined ? null : row.start,
+  pausedFor: 0n,
+  paidPeriods: 0n,
+  paid: 0n,
+  kind: row.workMs === undefined ? { type: "continuous" } : { type: "clocked", workMs: row.workMs, clockedInAt: null },
+});
+
+/** The most payment streams one create transaction fits, from docs/measurements.md. */
+export const maxStreamsPerCreate = 19;
 
 /** Asset name of the `i`-th payment stream created by the transaction spending `seed` (D3). */
 export const paymentStreamId = (seed: Ref, i: number): string =>
@@ -100,21 +125,7 @@ export async function createStreams(
 
   const { isAda, unit } = unitOf(asset);
   const escrows = rows.map((row, i) => {
-    const datum: PaymentStreamDatum = {
-      payer,
-      refundTo,
-      payee: row.payee,
-      guardian: row.guardian === undefined ? payer : row.guardian,
-      asset: { ...asset, total: row.total },
-      start: row.start,
-      end: row.end,
-      payPeriod: row.workMs === undefined ? row.payPeriod : 1000n,
-      pausedAt: row.workMs === undefined ? null : row.start,
-      pausedFor: 0n,
-      paidPeriods: 0n,
-      paid: 0n,
-      kind: row.workMs === undefined ? { type: "continuous" } : { type: "clocked", workMs: row.workMs, clockedInAt: null },
-    };
+    const datum = streamDatum(row, asset, payer, refundTo);
     return escrowOutput(escrowAddress, version.scriptHash, ids[i]!, datum, reserveRequired(datum) + (isAda ? row.total : 0n));
   });
 
@@ -134,7 +145,7 @@ export async function createStreams(
         assets: Object.fromEntries(ids.map((id) => [id, 1n])),
       }),
       ...escrows,
-      ...(feeAmount > 0n ? [output({ address: fee.treasury, value: treasury })] : []),
+      ...(feeAmount > 0n ? [output({ address: fee.treasury, value: treasury, label: outputLabels.fee })] : []),
       await authorization(chain, authorizer),
       ...(labels.some((l) => l !== "") ? [message({ text: labels })] : []),
     ],
