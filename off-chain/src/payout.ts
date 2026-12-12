@@ -37,6 +37,10 @@ export function batches<T>(items: T[], key: (item: T) => string, max: number): T
   );
 }
 
+/** Whether the payout agent pays `escrow` at `now`: its payout fell due at least its share of `spreadMs` ago (D26). */
+export const payoutReady = ({ id, datum }: Pick<Escrow, "id" | "datum">, now: bigint, spreadMs: bigint) =>
+  payoutDue(datum, now - (spreadMs > 0n ? BigInt("0x" + id) % spreadMs : 0n));
+
 /** A payout run that failed after `txHashes` paid `ids`. */
 export class PayoutError extends Error {
   constructor(
@@ -53,7 +57,8 @@ export class PayoutError extends Error {
  * Pays every due escrow in `escrows` its vested pay (D9), in as few transactions as `maxPerTx` allows, each
  * signed and paid for by `wallet`, which takes the agent fee. The last payout of a payment stream burns its
  * ID and refunds the rest. Each transaction reads its own time, so a later one never runs past an earlier
- * one's range. Returns the transactions and the IDs paid; a failure partway throws a `PayoutError` with both.
+ * one's range. Returns the transactions and the IDs paid; a failed transaction does not stop the rest, and any failure
+ * throws a `PayoutError` with both once all are tried.
  */
 export async function payout(
   chain: Chain,
@@ -77,6 +82,7 @@ export async function payout(
 
   const txHashes: string[] = [];
   const ids: string[] = [];
+  const failures: unknown[] = [];
   for (const batch of batches(due, (d) => d.scriptHash, maxPerTx)) {
     const { scriptHash } = batch[0]!;
     const version = versions.find((v) => v.scriptHash === scriptHash)!;
@@ -113,8 +119,11 @@ export async function payout(
       );
       ids.push(...batch.map((d) => d.id));
     } catch (cause) {
-      throw new PayoutError(`Payout stopped after ${txHashes.length} transactions`, txHashes, ids, { cause });
+      failures.push(cause);
     }
+  }
+  if (failures.length > 0) {
+    throw new PayoutError(`${failures.length} payout transactions failed`, txHashes, ids, { cause: failures[0] });
   }
   return { txHashes, ids };
 }

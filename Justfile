@@ -33,6 +33,10 @@ test-off-chain:
 deploy network *args: build-on-chain
     @just -f off-chain/Justfile deploy {{network}} {{args}}
 
+# Run the payout agent on the network .env points at; see off-chain/Justfile.
+payout-agent *args: build-on-chain
+    @just -f off-chain/Justfile payout-agent {{args}}
+
 # --- Devnet (Yaci DevKit) ---
 test-integration:
     @echo '{{BOLD + CYAN}}▶ devnet · integration test · Yaci DevKit{{NORMAL}}'

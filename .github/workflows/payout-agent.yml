@@ -1,0 +1,33 @@
+name: Payout agent
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: payout-agent
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  pay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CARDANO_NETWORK: preprod
+      MNEMONIC: ${{ secrets.PAYOUT_AGENT_MNEMONIC }}
+      KOIOS_TOKEN: ${{ secrets.KOIOS_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: extractions/setup-just@v4
+      - uses: aiken-lang/setup-aiken@v1
+        with:
+          version: v1.1.24
+      - if: hashFiles('deployments/preprod.json') != ''
+        run: just payout-agent --once

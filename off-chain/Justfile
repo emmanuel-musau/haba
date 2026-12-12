@@ -36,5 +36,11 @@ deploy network *args: _install
     @npm run --silent bundle-blueprint
     @npx tsx src/deploy.ts {{network}} {{args}}
 
+# Pay every open payment stream with pay due, on the network ../.env points at,
+# every PAYOUT_AGENT_INTERVAL seconds (default 60); --once for a single pass.
+payout-agent *args: _install
+    @npm run --silent bundle-blueprint
+    @npx tsx src/agent.ts {{args}}
+
 clean:
     @rm -rf node_modules dist
