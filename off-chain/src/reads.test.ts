@@ -1,4 +1,4 @@
-import { KoiosProvider, pubKeyAddress, scriptAddress, serializeAddressObj } from "@meshsdk/core";
+import { KoiosProvider, pubKeyAddress, YaciProvider, scriptAddress, serializeAddressObj } from "@meshsdk/core";
 import { describe, expect, it } from "vitest";
 
 import { paymentStreamId } from "./create.js";
@@ -97,5 +97,54 @@ describe("reads on Koios", () => {
     ]);
     expect([await label(koios, ids[0], reads), await label(koios, ids[1], reads)]).toEqual(["", "Rent"]);
     expect((await streamsByPayee(koios, payee, reads)).map((e) => e.id)).toEqual([ids[1]]);
+  });
+});
+
+const yaciOut = (txHash: string, i: number, id: string, d: PaymentStreamDatum) => ({
+  tx_hash: txHash,
+  output_index: i,
+  address: escrowAt,
+  amount: [
+    { unit: "lovelace", quantity: "5000000" },
+    { unit: scriptHash + id, quantity: "1" },
+  ],
+  inline_datum: encodePaymentStreamDatum(d),
+});
+const yaciCreated = [yaciOut(tx("02"), 2, ids[0], datum(other, 0n)), yaciOut(tx("02"), 10, ids[1], datum(payee, 0n))];
+const yaciTxs: Record<string, { utxos: object; redeemers: object[] }> = {
+  [tx("02")]: {
+    utxos: { inputs: [], outputs: yaciCreated },
+    redeemers: [{ tx_index: 0, purpose: "mint", script_hash: scriptHash, redeemer_data_hash: "create" }],
+  },
+  [tx("03")]: {
+    utxos: { inputs: [yaciCreated[1], yaciCreated[0]], outputs: [yaciOut(tx("03"), 0, ids[1], datum(payee, 300n))] },
+    redeemers: [
+      { tx_index: 0, purpose: "spend", script_hash: scriptHash, redeemer_data_hash: "pause" },
+      { tx_index: 1, purpose: "spend", script_hash: scriptHash, redeemer_data_hash: "payout" },
+    ],
+  },
+};
+const redeemerData: Record<string, object> = {
+  create: mintRedeemerToData({ type: "Create", seed }),
+  pause: spendRedeemerToData("Pause"),
+  payout: spendRedeemerToData("Payout"),
+};
+
+const yaci = Object.assign(Object.create(YaciProvider.prototype) as YaciProvider, {
+  get: async (url: string) => {
+    const path = url.split("?")[0]!;
+    const [, txHash, part] = path.match(/^txs\/([0-9a-f]+)\/(\w+)$/) ?? [];
+    if (txHash && part === "metadata") return [];
+    if (txHash) return (yaciTxs[txHash] as Record<string, unknown>)[part!];
+    if (path.startsWith("scripts/datum/")) return { json_value: redeemerData[path.slice(14)] };
+    if (path === `assets/${scriptHash + ids[1]}/transactions`) return [tx("02"), tx("03")].map((h, i) => ({ tx_hash: h, block_time: i }));
+    if (path === `assets/${scriptHash + ids[1]}/history`) return [];
+    throw new Error(`Unexpected Yaci call ${url}`);
+  },
+});
+
+describe("reads on Yaci Store", () => {
+  it("matches each spend redeemer to its input in ledger order, output #2 before #10", async () => {
+    expect((await history(yaci, ids[1], reads)).map((e) => e.action)).toEqual(["Create", "Payout"]);
   });
 });
