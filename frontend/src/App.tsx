@@ -34,7 +34,13 @@ function RoleView({ role }: { role: Role }) {
   );
 
   if (state.status === "wrong-network")
-    return <Message title={copy.rejections.wrongNetwork} />;
+    return (
+      <Message
+        tone="warning"
+        title={copy.rejections.wrongNetwork}
+        action={<Button onClick={recheck}>{copy.everywhere.tryAgain}</Button>}
+      />
+    );
   if (!connected) {
     return (
       <Message
@@ -89,7 +95,7 @@ function RoleView({ role }: { role: Role }) {
   );
 }
 
-/** Outgoing payments: the create panel, open by default while there are no streams, and the table of streams. */
+/** Outgoing payments: the stream table, or the create screen, open by default while there are no streams. */
 function PayerView({
   connected,
   streams,
@@ -100,41 +106,35 @@ function PayerView({
   "streams"
 >) {
   const [creating, setCreating] = useState(streams.length === 0);
+  if (creating)
+    return (
+      <CreateStream
+        connected={connected}
+        onCreated={refresh}
+        onClose={() => setCreating(false)}
+      />
+    );
+  const create = (
+    <Button onClick={() => setCreating(true)}>{copy.create.title}</Button>
+  );
   return (
     <>
       {failed && <RefreshFailed onRetry={refresh} />}
-      {streams.length === 0 && !creating && (
-        <Message
-          title={copy.states.emptyPayer.title}
-          body={copy.states.emptyPayer.body}
-        />
-      )}
-      {streams.length === 0 && creating && (
-        <div className="flex flex-col gap-2">
-          <h2 className="text-title-m font-extrabold">
-            {copy.states.emptyPayer.title}
-          </h2>
-          <p className="max-w-prose text-text-2">
-            {copy.states.emptyPayer.body}
-          </p>
-        </div>
-      )}
-      {creating ? (
-        <CreateStream
-          connected={connected}
-          onCreated={refresh}
-          onClose={() => setCreating(false)}
-        />
+      {streams.length === 0 ? (
+        <>
+          <h1 className="text-title-l font-extrabold">{titles.payer}</h1>
+          <Message
+            title={copy.states.emptyPayer.title}
+            body={copy.states.emptyPayer.body}
+            action={create}
+          />
+        </>
       ) : (
-        <div>
-          <Button onClick={() => setCreating(true)}>{copy.create.title}</Button>
-        </div>
-      )}
-      {streams.length > 0 && (
         <StreamTable
           streams={streams}
           connected={connected}
           onChanged={refresh}
+          actions={create}
         />
       )}
     </>
@@ -147,7 +147,6 @@ export function App() {
     <RolePage />
   ) : (
     <AppShell>
-      <h1 className="text-title-l font-extrabold">{copy.publicPage.title}</h1>
       <PublicStream key={id} id={id} />
     </AppShell>
   );
@@ -157,7 +156,9 @@ function RolePage() {
   const role = useRole();
   return (
     <AppShell role={role}>
-      <h1 className="text-title-l font-extrabold">{titles[role]}</h1>
+      {role !== "payer" && (
+        <h1 className="text-title-l font-extrabold">{titles[role]}</h1>
+      )}
       <RoleView key={role} role={role} />
     </AppShell>
   );

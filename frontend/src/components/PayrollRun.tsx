@@ -56,73 +56,96 @@ export function PayrollRun({ connected, onCreated }: { connected: Connected; onC
   const fixing = ready?.rows.filter((r) => r.problems.length > 0) ?? [];
   let first = 1;
 
+  const fileButton = "inline-flex h-11 cursor-pointer items-center rounded-pill border border-border-strong px-4 text-[14px]";
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-center gap-3">
-        <label className="flex min-h-11 cursor-pointer items-center rounded-pill bg-text px-5 text-small font-semibold text-bg has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus">
-          {run ? copy.payrollRun.replaceFile : copy.payrollRun.chooseFile}
-          <input type="file" accept=".csv,text/csv" className="sr-only" onChange={(e) => void load(e.target.files?.[0])} />
-        </label>
-        <a className="text-small font-semibold underline" href={templateHref} download="payroll-run.csv">
-          {copy.payrollRun.downloadTemplate}
-        </a>
-      </div>
-
-      {run && "error" in run && <p className="text-small font-semibold text-danger">{run.error}</p>}
-
-      {ready && (
-        <>
-          <p className="text-small font-semibold">
-            {copy.payrollRun.rows(ready.rows.length)} · {copy.payrollRun.ready(ready.valid.length)} ·{" "}
-            <span className={fixing.length > 0 ? "text-danger" : ""}>{copy.payrollRun.needFixing(fixing.length)}</span>
+    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+      <section className="flex flex-col gap-[18px] rounded-3xl bg-surface p-5 sm:rounded-panel sm:px-[30px] sm:py-7">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {ready ? (
+            <span className="text-[14px] text-text-3">
+              {copy.payrollRun.rows(ready.rows.length)} · {copy.payrollRun.ready(ready.valid.length)} · {copy.payrollRun.needFixing(fixing.length)}
+            </span>
+          ) : (
+            <span />
+          )}
+          <div className="flex gap-2">
+            <a className={fileButton} href={templateHref} download="payroll-run.csv">
+              {copy.payrollRun.downloadTemplate}
+            </a>
+            <label className={`${fileButton} has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus ${run ? "" : "border-text bg-text font-semibold text-bg"}`}>
+              {run ? copy.payrollRun.replaceFile : copy.payrollRun.chooseFile}
+              <input type="file" accept=".csv,text/csv" className="sr-only" onChange={(e) => void load(e.target.files?.[0])} />
+            </label>
+          </div>
+        </div>
+        {run && "error" in run && (
+          <p role="alert" className="rounded-2xl border-2 border-danger px-4 py-3.5 text-[15px] leading-[1.45] font-semibold text-danger">
+            {run.error}
           </p>
-          {fixing.length > 0 && (
-            <div className="flex flex-col gap-2">
-              <p className="text-small text-text-2">{copy.payrollRun.fixRows(fixing.length, ready.valid.length)}</p>
-              <ul className="flex flex-col gap-1 text-small text-danger">
-                {fixing.flatMap((r) =>
-                  r.problems.map((p) => (
-                    <li key={`${r.line}-${p.field}`}>{copy.rejections.csvRow(r.line, copy.fields[p.field], p.problem)}</li>
-                  )),
-                )}
-              </ul>
-            </div>
-          )}
-          {ready.batches.length > 0 && (
-            <>
-              <OutcomeList lines={createLines(ready.valid, ready.asset, connected)} />
-              <p className="text-small text-text-2">{copy.payrollRun.signCount(ready.batches.length)}</p>
-              <ol className="flex flex-col gap-1 text-small">
-                {ready.batches.map((b, i) => {
-                  const from = first;
-                  first += b.length;
-                  return (
-                    <li key={i} className="flex justify-between gap-4">
-                      <span>{copy.payrollRun.transaction(i + 1, from, from + b.length - 1)}</span>
-                      <span className="font-semibold">{statusOf(i)}</span>
-                    </li>
-                  );
-                })}
-              </ol>
-              <p className="text-small font-semibold">{copy.payrollRun.confirmedOf(done, ready.batches.length)}</p>
-              {done < ready.batches.length && (tx.state.step === "idle" || tx.state.step === "failed") && (
-                <div>
-                  <Button onClick={start} disabled={!createConfig}>
-                    {copy.payrollRun.createValid(ready.valid.length - ready.batches.slice(0, done).flat().length)}
-                  </Button>
-                </div>
+        )}
+        {fixing.length > 0 && ready && (
+          <div role="alert" className="flex flex-col gap-2 rounded-2xl border-2 border-danger px-4 py-3.5 text-[15px] leading-[1.45]">
+            <p>
+              <b className="font-semibold text-danger">{copy.payrollRun.needFixing(fixing.length)}.</b> {copy.payrollRun.fixRows(fixing.length, ready.valid.length)}
+            </p>
+            <ul className="flex flex-col gap-1 text-[14px] text-danger">
+              {fixing.flatMap((r) =>
+                r.problems.map((p) => <li key={`${r.line}-${p.field}`}>{copy.rejections.csvRow(r.line, copy.fields[p.field], p.problem)}</li>),
               )}
-              <TxPanel
-                state={tx.state}
-                outcome={(built) => <OutcomeList lines={createLines(ready.batches[current] ?? [], ready.asset, connected, built)} />}
-                confirmed={copy.payrollRun.confirmedOf(done, ready.batches.length)}
-                onSign={tx.sign}
-                onBack={tx.back}
-                onClose={tx.reset}
-              />
-            </>
-          )}
-        </>
+            </ul>
+          </div>
+        )}
+      </section>
+
+      {ready && ready.batches.length > 0 && (
+        <div className="flex flex-col gap-4">
+          <aside aria-label={copy.outcome.beforeYouSign} className="night flex flex-col gap-4 rounded-3xl p-5 sm:rounded-panel sm:p-7">
+            <span className="self-start rounded-pill border border-border-strong px-3.5 py-[5px] text-[14px] text-text-2">
+              {copy.payrollRun.beforeYouSign(ready.valid.length)}
+            </span>
+            {tx.state.step === "idle" && <OutcomeList lines={createLines(ready.valid, ready.asset, connected)} />}
+            <p className="text-[14px] leading-[1.45] text-text-2">{copy.payrollRun.signCount(ready.batches.length)}</p>
+            {done < ready.batches.length && (tx.state.step === "idle" || tx.state.step === "failed") && (
+              <Button variant="sign" onClick={start} disabled={!createConfig}>
+                {copy.payrollRun.createValid(ready.valid.length - ready.batches.slice(0, done).flat().length)}
+              </Button>
+            )}
+            <TxPanel
+              state={tx.state}
+              outcome={(built) => <OutcomeList lines={createLines(ready.batches[current] ?? [], ready.asset, connected, built)} />}
+              confirmed={copy.payrollRun.confirmedOf(done, ready.batches.length)}
+              onSign={tx.sign}
+              onBack={tx.back}
+              onClose={tx.reset}
+            />
+          </aside>
+          <section aria-label={copy.payrollRun.whileCreating} className="flex flex-col gap-3.5 rounded-3xl bg-surface p-5 sm:rounded-panel sm:px-7 sm:py-[26px]">
+            <div className="flex items-baseline justify-between gap-3">
+              <h2 className="text-[26px] font-extrabold tracking-[-0.03em]">{copy.payrollRun.whileCreating}</h2>
+              <span className="text-[14px] text-text-3">{copy.payrollRun.confirmedOf(done, ready.batches.length)}</span>
+            </div>
+            <div aria-hidden className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${ready.batches.length}, minmax(0, 1fr))` }}>
+              {ready.batches.map((_, i) => (
+                <i
+                  key={i}
+                  className={`h-2 rounded-[4px] ${i < done ? "bg-accrued" : i === current && tx.state.step !== "idle" ? "border-[1.5px] border-focus bg-periwinkle" : "bg-line"}`}
+                />
+              ))}
+            </div>
+            <ol className="flex flex-col text-[15px] leading-[1.4]">
+              {ready.batches.map((b, i) => {
+                const from = first;
+                first += b.length;
+                return (
+                  <li key={i} className="flex justify-between gap-3 border-t border-line py-3">
+                    <b className="font-semibold">{copy.payrollRun.transaction(i + 1, from, from + b.length - 1)}</b>
+                    <b className={`text-right font-semibold ${i < done ? "text-accrued" : i === current ? "text-vested" : "text-text-3"}`}>{statusOf(i)}</b>
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
+        </div>
       )}
     </div>
   );
