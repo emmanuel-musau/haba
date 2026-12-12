@@ -142,6 +142,7 @@ Issues cite these by number.
 - **D17 One earned implementation off-chain** (`off-chain/src/earned.ts`), used by the payout agent and the app, checked against the Aiken test vectors. It reads the D10 constants from `blueprint/constants.json`, which the on-chain build writes from `constants.ak`.
 - **D18 Test stablecoin** tUSDCx: a native-script policy signed by the issuing wallet's key, 6 decimals, devnet and preprod only. It is Haba's own test token, not Circle's USDCx.
 - **D19 App:** React, Vite, TypeScript, Tailwind, Mesh CIP-30 wallet. Static build, started with `just frontend`.
+- **D30 App design** (#19): [`app-design.md`](app-design.md) holds the visual system, screens, states and copy. The UI speaks payroll: accrued (D5's earned), vested, paid, payable now, refundable ADA deposit (D10's reserve), add funds (TopUp), withdraw (a payee's own payout), reference (D16's label), and scheduled or hourly streams (D29's kind). It never names the network.
 - **D25 Outcome before signing.** The app evaluates every transaction and shows each party's amount and the exact fee before the wallet asks for a signature.
 - **D26 Payouts are spread out.** The payout agent pays in batches over the 60 minutes after each vesting, sized from #18's measurements.
 - **D28 Deployment record.** `deployments/<network>.json` holds the live deployment and `<network>.history.jsonl` every change to it, one event per line; both are committed for preprod and ignored for the devnet.
@@ -163,7 +164,7 @@ Issues cite these by number.
 1. Clocked payment streams (D29, #46)
 2. TopUp (#5 part, #15 part)
 3. Agent fee (D22)
-4. Payslip export (#22 part)
+4. Statement (CSV) export (#22 part)
 5. CSV payroll run (#21 part)
 6. Protocol fee (D11)
 
