@@ -1,4 +1,4 @@
-import { deserializeAddress, guard, TxPart, UTxO } from "@meshsdk/core";
+import { Signer, TxPart, UTxO } from "@meshsdk/core";
 
 import type { PaymentStreamDatum, SpendRedeemer } from "./datum.js";
 import { constant, earned, reserveRequired, sessionEnd, vested } from "./earned.js";
@@ -15,13 +15,17 @@ import {
   spendEscrow,
   unitOf,
 } from "./escrow.js";
-import { type Chain, send, validityBounds } from "./tx.js";
+import { authorization, type Authorizer, type Chain, send, validityBounds } from "./tx.js";
 
 export type ControlOptions = {
   /** The published payment stream versions the escrow may be under. */
   versions: ScriptVersion[];
   /** Width of the validity range, at most `max_validity_ms` (D7). */
   validForMs?: number;
+  /** The script credential authorising the action, in place of the wallet's key. */
+  authorizer?: Authorizer;
+  /** Signers besides the wallet, such as the other keys of a native multisig. */
+  cosigners?: Signer[];
 };
 
 /** Clock in and clock out lose the payee at most the range's width (D29), so they default to two minutes. */
@@ -31,24 +35,23 @@ type Bounds = { lower: bigint; upper: bigint };
 
 const at = (t: bigint) => new Date(Number(t)).toISOString();
 
-/** Spends `utxo` with `redeemer`, signed by the wallet's key, with the outputs `outputs` makes from the escrow and bounds. */
+/** Spends `utxo` with `redeemer`, authorised by the wallet's key or `authorizer`, with the outputs `outputs` makes from the escrow and bounds. */
 async function act(
   chain: Chain,
   utxo: UTxO,
   redeemer: SpendRedeemer,
-  { versions, validForMs }: ControlOptions,
+  { versions, validForMs, authorizer, cosigners }: ControlOptions,
   outputs: (escrow: Escrow, bounds: Bounds) => TxPart[],
 ): Promise<string> {
   const address = await chain.wallet.getChangeAddress();
   const escrow = readEscrow(utxo, networkIdOf(address));
   if (!escrow) throw new Error("Not a payment stream escrow");
   const { lower, upper, part } = validityBounds(chain, validForMs);
-  return send(chain, [
-    spendEscrow(escrow, versions, redeemer),
-    ...outputs(escrow, { lower, upper }),
-    guard.pubKey({ keyHash: deserializeAddress(address).pubKeyHash }),
-    part,
-  ]);
+  return send(
+    chain,
+    [spendEscrow(escrow, versions, redeemer), ...outputs(escrow, { lower, upper }), await authorization(chain, authorizer), part],
+    cosigners,
+  );
 }
 
 /** The escrow unchanged but for its datum. */
