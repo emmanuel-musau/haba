@@ -21,8 +21,8 @@ Uses the product supports today:
 
 | Use | Feature |
 |---|---|
-| Salaries and retainers | Pay periods from every second to monthly (D6) |
-| Hourly work | Clocked payment streams: the payee clocks in and out (D29) |
+| Salaries, retainers, grants and vesting | Scheduled streams: pay builds up every second and vests each pay period, from every second to monthly (D6). The payer can top up to extend one |
+| Shift, freelance and contract hours | Hourly streams: the payer funds a number of hours at a set rate; the payee clocks in and out from their own wallet and earns only while clocked in. An open session counts for at most 24 hours, and unworked funds go back to the payer at the end date (D29) |
 | Many people at once | One CSV file, up to 19 streams per create transaction, one asset per file (D14) |
 | Contributors paid by a DAO or multisig | Any role can be a script credential (D8) |
 | A neutral third party | An optional guardian who can pause, resume or cancel |

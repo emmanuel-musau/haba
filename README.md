@@ -28,20 +28,25 @@ flowchart LR
   Escrow -- "Cancel: unearned funds<br/>and deposit" --> Payer
 ```
 
+A stream is one of two kinds, fixed at create:
+
+- **Scheduled.** Pay builds up every second from the start date to the end date and vests at the end of each pay period. Salaries, retainers, grants and vesting work this way.
+- **Hourly.** The payer funds a number of hours at a set rate, between two dates. The payee clocks in and out from their own wallet, and pay builds up only while they are clocked in. A session left open counts for at most 24 hours (`max_session_ms`, `on-chain/lib/haba/constants.ak:17`). Clock in and clock out read the bound of the validity range that favours the payer, so a payee never gains time by choosing it. Payouts send the worked time every 5 days, and at the end date the unworked funds go back to the payer (D29).
+
 | Transaction | Signed by | Effect |
 |---|---|---|
 | Create | Payer | Locks funds and the deposit in one escrow per stream, mints each stream's ID, pays the protocol fee |
 | Payout | Anyone | Sends each stream's vested pay to its payee; the last payout burns the ID and returns the deposit |
 | Pause, resume | Payer or guardian | Stops and restarts earning |
 | Clock in, clock out | Payee | Hourly streams only: earning runs while the payee is clocked in |
-| Top up | Payer | Adds funds and extends the end |
+| Top up | Payer | Scheduled streams only: adds funds and extends the end |
 | Cancel | Payer, guardian or payee | Pays everything earned to the second to the payee, returns the rest and the deposit to the payer, burns the ID |
 
 The rules every escrow keeps:
 
 - **Earned pay is final.** No action lowers what is vested or earned and not yet paid (D21).
 - **Anyone can pay out.** A due payout needs no role's signature, and one transaction pays many streams. A stream pays out at most once every 5 days, one epoch, however short its pay period (D9).
-- **Time favours the payee.** Payout, pause, resume and cancel read whichever bound of the validity range is better for the payee, and the range is at most 10 minutes wide (D7).
+- **Time favours the payee.** Payout, pause, resume and cancel read whichever bound of the validity range is better for the payee, and the range is at most 10 minutes wide (D7). Clock in and clock out are the exception: the payee signs them, so they favour the payer (D29).
 - **Each escrow pays only its own outputs.** Payee and refund outputs carry the stream ID, so one output cannot settle two streams (D9).
 
 Every decision, numbered D1 to D30, is in [`docs/design.md`](docs/design.md). The app's screens and copy are in [`docs/app-design.md`](docs/app-design.md), and how Haba describes itself in [`docs/brand.md`](docs/brand.md).
