@@ -139,6 +139,11 @@ export const copy = {
     cancelStream: (amount: string) =>
       `Cancel this stream. Cancelling pays you ${amount} now, everything accrued to date. The remaining balance returns to the payer.`,
     cancelButton: "Cancel stream",
+    withdraw: "Withdraw",
+    youReceive: "You receive",
+    noPayouts: "No payouts yet.",
+    nothingYet: "Nothing to withdraw yet.",
+    historyFailed: "The payouts could not be read. Try again.",
     hourly: {
       clockIn: "Clock in",
       clockOut: "Clock out",
