@@ -52,7 +52,7 @@ The devnet and preprod stream tUSDCx, a test stablecoin with 6 decimals minted b
 
 ## Payout agent
 
-Anyone can pay out vested pay and earn the agent fee, up to 0.1 ADA per payment stream, paid to the wallet that signs. Put a wallet's seed phrase in `MNEMONIC` in `off-chain/.env`, hold a few ADA in it, and run:
+Anyone can pay out vested pay and earn the agent fee, up to 413,741 lovelace per payment stream, paid to the wallet that signs. Put a wallet's seed phrase in `MNEMONIC` in `off-chain/.env`, hold a few ADA in it, and run:
 
 ```bash
 just payout-agent          # every PAYOUT_AGENT_INTERVAL seconds (default 60)

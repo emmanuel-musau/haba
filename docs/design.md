@@ -95,14 +95,14 @@ Issues cite these by number.
   - one payee output per payment stream, with an inline datum equal to the payment stream ID (stops double satisfaction)
   - the continuing output has the same address, datum and token, and the rest of the asset
   - when nothing is left: no continuing output, the token is burned and the reserve goes to `refund_to` in an output whose inline datum is the payment stream ID
-  - `payout` (`off-chain/src/payout.ts`) pays every due escrow it is given, one script version per transaction and at most `maxPerTx` escrows each; #18 sets the default
+  - `payout` (`off-chain/src/payout.ts`) pays every due escrow it is given, one script version per transaction and at most `maxPerTx` escrows each, 8 by default, the batch with the lowest network fee per payment stream ([measurements](measurements.md))
 - **D10 ADA reserve.**
   - Each escrow holds at least `reserve_required` lovelace beyond any streamed ADA: `MIN_RESERVE` plus `(MAX_OUTPUT_LOVELACE + AGENT_FEE_LOVELACE)` for each payout it can still make, `length / interval + 1 − paid_periods`. Every payout of the payment stream's life is funded at create, and what is left returns to `refund_to`.
   - In a payout, each escrow loses at most the lovelace in its own payee and refund outputs plus `AGENT_FEE_LOVELACE`. The difference is the agent fee (D22); beyond it, escrows never pay the network fee, and one escrow's reserve never covers another's.
   - Each payee output holds at most `MAX_OUTPUT_LOVELACE` beyond the pay itself, so the cap limits the ADA carried with a token payout, and an ADA payment stream can still pay any amount.
   - Cancel follows the same rules: the payee output and the refund output both carry the payment stream ID as their inline datum, the payee output holds at most `MAX_OUTPUT_LOVELACE` beyond any ADA pay, and the two outputs together hold at least the escrow's lovelace.
-  - The constants live in one module. Starting values: `MIN_RESERVE` 5 ADA, `MAX_OUTPUT_LOVELACE` 2 ADA; #18 measures and sets the final ones.
-  - Example reserves: monthly over a year, 13 payouts, 32.3 ADA; weekly over a year, 53 payouts, 116.3 ADA; every epoch or per-second over a year, 74 payouts, 160.4 ADA; per-second over 30 days, 7 payouts, 19.7 ADA.
+  - The constants live in one module (`on-chain/lib/haba/constants.ak`): `MIN_RESERVE` 5,024,500 lovelace and `MAX_OUTPUT_LOVELACE` 2,236,000, the minimum ADA of the widest escrow and the widest payee output at 6,500 lovelace per byte, the highest UTxO cost the constitution's guardrail UCPB-02 allows ([measurements](measurements.md)).
+  - Example reserves: monthly over a year, 13 payouts, 39.5 ADA; weekly over a year, 53 payouts, 145.5 ADA; every epoch or per-second over a year, 74 payouts, 201.1 ADA; per-second over 30 days, 7 payouts, 23.6 ADA.
 - **D11 Protocol fee.**
   - Taken once, on create, from the payer: `floor(total * fee_bps / 10000)` of the streamed asset, paid to the treasury. When that rounds to 0, no treasury output is required.
   - `fee_bps` ≤ 100 and the treasury address come from a ContractsLibrary settings UTxO read as a reference input (`current = FeeConfig { fee_bps, treasury }`).
@@ -124,7 +124,7 @@ Issues cite these by number.
 
 - **D21 Vested pay is final.** No action lowers `vested(t) - paid` or `earned(t) - paid` at the action's own time. A pause or a top-up changes only the future, and a cancel pays at least everything vested.
 - **D22 Agent fee** (cut-if-late). A payout may pay its payout agent up to `AGENT_FEE_LOVELACE` from each payment stream's own reserve, in any output or toward the network fee. The contract cannot tell an agent fee output from the payout agent's change, so it limits the amount, not the output.
-  - Each payment stream in it adds at most `AGENT_FEE_LOVELACE` from its own reserve. Starting value: 0.1 ADA; #18 measures and sets the final one.
+  - Each payment stream in it adds at most `AGENT_FEE_LOVELACE` from its own reserve: 413,741 lovelace, the network fee of a payout of one widest payment stream, so no payout costs its agent more than it earns ([measurements](measurements.md)).
   - A payment stream pays out, and so pays an agent fee, at most once per payout interval (D9). Intervals missed by a late payout agent are paid in one payout with one agent fee.
   - Anyone who submits a payout is paid for it, so payouts do not depend on one operator.
 - **D23 Automatic payout is the default.** A payout sends what has vested straight to the payee's address. A payee's own claim is a fallback.

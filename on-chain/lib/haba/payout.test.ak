@@ -10,6 +10,7 @@ use cardano/transaction.{
   placeholder,
 }
 use contracts_library/vesting/types.{VestedAsset} as vesting_types
+use haba/constants.{agent_fee_lovelace, max_output_lovelace}
 use haba/earned.{earned, payout_due, payout_period, reserve_required, vested}
 use haba/fixtures.{
   ada_payment_stream, escrow, month, own, payment_stream, payment_stream_address,
@@ -172,7 +173,7 @@ test pay_two_payment_streams_of_one_payee() {
 }
 
 test pay_with_agent_fee() {
-  run(valid([active(), payment_stream(6_000_000_000)], t, 100_000))
+  run(valid([active(), payment_stream(6_000_000_000)], t, agent_fee_lovelace))
 }
 
 test pay_during_pause_for_a_period_before_it() {
@@ -241,7 +242,7 @@ test reject_final_agent_fee_above_cap() fail {
       ..tx,
       outputs: [
         payee,
-        Output { ..refund, value: assets.add(refund.value, "", "", -100_001) },
+        Output { ..refund, value: assets.add(refund.value, "", "", -(agent_fee_lovelace + 1)) },
       ],
     },
   )
@@ -351,7 +352,7 @@ test reject_payout_without_setting_paid_periods() fail {
 }
 
 test reject_agent_fee_above_cap() fail {
-  run(valid([active()], t, 100_001))
+  run(valid([active()], t, agent_fee_lovelace + 1))
 }
 
 test reject_paying_another_address() fail {
@@ -397,7 +398,7 @@ test reject_continuing_with_changed_datum() fail {
 }
 
 test reject_draining_reserve_through_payee() fail {
-  let drain = 2_000_001
+  let drain = max_output_lovelace + 1
   payout_tx(
     [active()],
     [
@@ -411,13 +412,13 @@ test reject_draining_reserve_through_payee() fail {
 
 test reject_ada_payee_above_pay_and_cap() fail {
   let d = ada_payment_stream(120_000_000)
-  let pay = amount(d, t) + 2_000_001
+  let pay = amount(d, t) + max_output_lovelace + 1
   payout_tx([d], [payee_output(0, d, 0, pay), continuing(0, d, t, pay)], t)
     |> run
 }
 
 test reject_escrow_paying_fee() fail {
-  run(with_continuing(continuing(0, active(), t, payee_lovelace + 200_000)))
+  run(with_continuing(continuing(0, active(), t, payee_lovelace + agent_fee_lovelace + 1)))
 }
 
 test reject_input_without_token() fail {

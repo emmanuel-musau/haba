@@ -15,7 +15,7 @@
       "vested": 2000,
       "payout_period": 4,
       "payout_due": true,
-      "reserve_required": 19700000
+      "reserve_required": 23572687
     },
     {
       "name": "3,000 over 30 days starting 14 days later, day 18",
@@ -31,7 +31,7 @@
       "vested": 400,
       "payout_period": 0,
       "payout_due": false,
-      "reserve_required": 19700000
+      "reserve_required": 23572687
     },
     {
       "name": "3,000 over 30 days, paused days 10 to 15, day 20",
@@ -47,7 +47,7 @@
       "vested": 1500,
       "payout_period": 3,
       "payout_due": true,
-      "reserve_required": 19700000
+      "reserve_required": 23572687
     },
     {
       "name": "12,000 over 12 monthly periods, day 45",
@@ -63,7 +63,7 @@
       "vested": 1000,
       "payout_period": 1,
       "payout_due": true,
-      "reserve_required": 32300000
+      "reserve_required": 39471133
     },
     {
       "name": "12,000 over 12 monthly periods, 1 ms before the second unlock",
@@ -79,7 +79,7 @@
       "vested": 1000,
       "payout_period": 1,
       "payout_due": true,
-      "reserve_required": 32300000
+      "reserve_required": 39471133
     },
     {
       "name": "12,000 over 12 monthly periods, at the second unlock",
@@ -95,7 +95,7 @@
       "vested": 2000,
       "payout_period": 2,
       "payout_due": true,
-      "reserve_required": 32300000
+      "reserve_required": 39471133
     },
     {
       "name": "3,000 over 30 days, paused on day 10, day 20",
@@ -111,7 +111,7 @@
       "vested": 1000,
       "payout_period": 2,
       "payout_due": true,
-      "reserve_required": 19700000
+      "reserve_required": 23572687
     },
     {
       "name": "3,000 over 30 days, first period paid, day 9",
@@ -127,7 +127,7 @@
       "vested": 900,
       "payout_period": 1,
       "payout_due": false,
-      "reserve_required": 17600000
+      "reserve_required": 20922946
     },
     {
       "name": "3,000 over 30 days, first period paid, day 31",
@@ -143,7 +143,7 @@
       "vested": 3000,
       "payout_period": 6,
       "payout_due": true,
-      "reserve_required": 17600000
+      "reserve_required": 20922946
     },
     {
       "name": "400 for 40 hours of work in 28 days, clocked in at day 2 for 3 hours, day 6",
@@ -163,7 +163,7 @@
       "vested": 30000000,
       "payout_period": 1,
       "payout_due": true,
-      "reserve_required": 17600000
+      "reserve_required": 20922946
     },
     {
       "name": "400 for 40 hours of work, clocked in at day 2 and never clocked out, day 4",
@@ -183,7 +183,7 @@
       "vested": 240000000,
       "payout_period": 0,
       "payout_due": false,
-      "reserve_required": 17600000
+      "reserve_required": 20922946
     },
     {
       "name": "400 for 40 hours of work, never clocked in, window closed",
@@ -203,7 +203,7 @@
       "vested": 0,
       "payout_period": 5,
       "payout_due": true,
-      "reserve_required": 17600000
+      "reserve_required": 20922946
     },
     {
       "name": "400 for 40 hours of work, never clocked in, day 6",
@@ -223,7 +223,7 @@
       "vested": 0,
       "payout_period": 1,
       "payout_due": false,
-      "reserve_required": 17600000
+      "reserve_required": 20922946
     }
   ]
 }

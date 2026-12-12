@@ -42,5 +42,10 @@ payout-agent *args: _install
     @npm run --silent bundle-blueprint
     @npx tsx src/agent.ts {{args}}
 
+# Print the numbers docs/measurements.md records, measured on the devnet ../.env points at.
+measure: _install
+    @npm run --silent bundle-blueprint
+    @npx tsx scripts/measure.ts
+
 clean:
     @rm -rf node_modules dist
