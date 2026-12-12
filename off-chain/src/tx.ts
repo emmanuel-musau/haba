@@ -1,4 +1,5 @@
 import {
+  BlockInfo,
   certificate,
   deserializeAddress,
   guard,
@@ -18,7 +19,11 @@ import {
 import { constant } from "./earned.js";
 
 /** A provider, the network to build for, and the wallet that signs and pays. */
-export type Chain = { provider: IFetcher & ISubmitter; network: NetworkInput; wallet: MeshWallet };
+export type Chain = {
+  provider: IFetcher & ISubmitter & { fetchLatestBlock(): Promise<BlockInfo> };
+  network: NetworkInput;
+  wallet: MeshWallet;
+};
 
 /** A script credential, which authorises by a withdrawal of 0 from its registered stake credential (D8). */
 export type Authorizer =
@@ -45,14 +50,16 @@ export async function send(
 
 /**
  * A validity range from now, at most `max_validity_ms` wide (D7), and the bounds a script reads from it: the
- * lower bound is a slot start and the upper bound the start of the slot containing `lower + validForMs`.
+ * lower bound is a slot start no later than the chain tip, which the node checks it against, and the upper
+ * bound the start of the slot containing `lower + validForMs`.
  */
-export function validityBounds({ provider, network }: Chain, validForMs = Number(constant("max_validity_ms"))) {
+export async function validityBounds({ provider, network }: Chain, validForMs = Number(constant("max_validity_ms"))) {
   if (validForMs <= 0 || validForMs > Number(constant("max_validity_ms"))) {
     throw new Error(`The validity range is at most ${constant("max_validity_ms")} ms`);
   }
   const builder = new TxBuilder({ network, provider });
-  const lower = builder.timeAt(builder.slotAt(Date.now() - 1000, "up"));
+  const tip = Number((await provider.fetchLatestBlock()).slot);
+  const lower = builder.timeAt(Math.min(builder.slotAt(Date.now() - 1000, "up"), tip));
   const upper = builder.timeAt(builder.slotAt(lower + validForMs));
   return { lower: BigInt(lower), upper: BigInt(upper), part: validity({ from: lower, until: upper }) };
 }

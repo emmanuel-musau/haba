@@ -42,6 +42,13 @@ payout-agent *args: _install
     @npm run --silent bundle-blueprint
     @npx tsx src/agent.ts {{args}}
 
+# Mint tUSDCx to the deploy wallet and create the demo payment streams (per
+# second, every epoch, monthly, paused then resumed) on the network ../.env
+# points at, recorded in its deployment history. A second run changes nothing.
+demo: _install
+    @npm run --silent bundle-blueprint
+    @npx tsx src/demo.ts
+
 # Print the numbers docs/measurements.md records, measured on the devnet ../.env points at.
 measure: _install
     @npm run --silent bundle-blueprint

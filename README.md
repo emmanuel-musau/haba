@@ -61,6 +61,27 @@ just payout-agent --once   # one pass
 
 It pays on the network `.env` points at, using the script versions in `deployments/<network>.json`, and spreads each payout over the hour after it falls due. The `Payout agent` workflow runs `--once` on preprod every 15 minutes with the `PAYOUT_AGENT_MNEMONIC` secret, and `KOIOS_TOKEN` when set.
 
+## Preprod
+
+Deployed from commit `e8c2c13` and recorded in [`deployments/preprod.json`](deployments/preprod.json), with every change in [`preprod.history.jsonl`](deployments/preprod.history.jsonl).
+
+| | |
+|---|---|
+| Payment stream script hash | [`73c636955b1bbedcc0c017100b14b938d42973146e3c7d877ac13221`](https://preprod.cexplorer.io/policy/73c636955b1bbedcc0c017100b14b938d42973146e3c7d877ac13221) |
+| Payment stream address | [`addr_test1wpeuvd54tvdmahxqcqt3qzc5hyudg2tnz3hrclv80tqnyggc878tn`](https://preprod.cexplorer.io/address/addr_test1wpeuvd54tvdmahxqcqt3qzc5hyudg2tnz3hrclv80tqnyggc878tn); each escrow adds its payer's stake credential, as the demo escrows do at [`addr_test1zpeuvd…se8gpgr`](https://preprod.cexplorer.io/address/addr_test1zpeuvd54tvdmahxqcqt3qzc5hyudg2tnz3hrclv80tqnygwekfs3uynqzznw2l530wja4uxhya938kk00uryrueqfq7se8gpgr) |
+| Payment stream ID policy | [`73c636955b1bbedcc0c017100b14b938d42973146e3c7d877ac13221`](https://preprod.cexplorer.io/policy/73c636955b1bbedcc0c017100b14b938d42973146e3c7d877ac13221), the same script |
+| Settings policy | [`671e1164b72862c783a6148627a69b703842951d25ce0097eb34e03c`](https://preprod.cexplorer.io/policy/671e1164b72862c783a6148627a69b703842951d25ce0097eb34e03c) |
+| tUSDCx policy | [`ea240aaf43e2ee13cae5a2b343761451a33b4fa92c2676dd20b6d8b9`](https://preprod.cexplorer.io/policy/ea240aaf43e2ee13cae5a2b343761451a33b4fa92c2676dd20b6d8b9) |
+
+`just demo` minted 1,000,000 tUSDCx to the deploy wallet and created four demo payment streams in [one transaction](https://preprod.cexplorer.io/tx/92a34ea211e9e77e50b0ed069a37206dce3493031b45eb568385c04817e4045b), each started in the past so a payout was due at once. `just payout-agent --once` then paid all four in [one payout](https://preprod.cexplorer.io/tx/6f5d7f710e938034ff5c6d2d7a81c167a66c831397e1559306eafe9705e2eeb6).
+
+| Demo payment stream | ID | Terms | First payout |
+|---|---|---|---|
+| Per second | `a3e18c21…d15b9d` | 3,000 tUSDCx over 30 days | 600.40 tUSDCx |
+| Every epoch | `22bb14fe…668741` | 6,000 tUSDCx over 6 epochs | 1,000 tUSDCx |
+| Monthly | `edb17310…bde1fc` | 12,000 tUSDCx over 12 months | 1,000 tUSDCx |
+| Paused then resumed | `6af3b128…5b0fca` | 3,000 tUSDCx over 30 days, [paused](https://preprod.cexplorer.io/tx/4b7b0c26c78004c0582cd1bb2dac9781c5cc3b051518d851c7c55bbb51a87bac) and [resumed](https://preprod.cexplorer.io/tx/76a55cc9ad7a6c249249c06b774f482a5948a9ae493f89f6f9b7c5d717128748) | 600 tUSDCx |
+
 ## Devnet: Yaci DevKit
 
 The `devnet/` directory runs a local throwaway chain via Yaci DevKit. `just test-integration` spins it up, runs an integration smoke test, and tears it down; `just -f devnet/Justfile dev` starts a persistent devnet that off-chain components connect to automatically (via `.env`).

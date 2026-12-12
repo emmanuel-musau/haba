@@ -83,10 +83,12 @@ export type Deployment = {
   paymentStreams: PaymentStreamVersion[];
   /** The version new payment streams are created under. */
   current?: number;
+  /** The test stablecoin minted by the deployer's key (D18). */
+  tusdcx?: { policyId: string; tokenName: string };
 };
 
 const deploymentsDir = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "deployments");
-const deploymentPath = (network: Target) => resolve(deploymentsDir, `${network}.json`);
+export const deploymentPath = (network: Target) => resolve(deploymentsDir, `${network}.json`);
 /** The append-only record of every change to the deployment kept in `file`. */
 export const historyPath = (file: string) => file.replace(/\.json$/, ".history.jsonl");
 
@@ -110,12 +112,14 @@ export function readHistory(file: string): { at: string; event: string; [key: st
     : [];
 }
 
-function write(file: string, d: Deployment) {
+/** Saves `d` as the deployment kept in `file`. */
+export function write(file: string, d: Deployment) {
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, JSON.stringify(d, null, 2) + "\n");
 }
 
-function record(file: string, event: string, details: Record<string, unknown>) {
+/** Appends `event` to the history of the deployment kept in `file`. */
+export function record(file: string, event: string, details: Record<string, unknown>) {
   mkdirSync(dirname(file), { recursive: true });
   appendFileSync(historyPath(file), JSON.stringify({ at: new Date().toISOString(), event, ...details }) + "\n");
 }

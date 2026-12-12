@@ -46,7 +46,7 @@ async function act(
   const address = await chain.wallet.getChangeAddress();
   const escrow = readEscrow(utxo, networkIdOf(address));
   if (!escrow) throw new Error("Not a payment stream escrow");
-  const { lower, upper, part } = validityBounds(chain, validForMs);
+  const { lower, upper, part } = await validityBounds(chain, validForMs);
   return send(
     chain,
     [spendEscrow(escrow, versions, redeemer), ...outputs(escrow, { lower, upper }), await authorization(chain, authorizer), part],

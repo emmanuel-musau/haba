@@ -1,0 +1,46 @@
+{
+  "format": 2,
+  "network": "preprod",
+  "paymentStreams": [
+    {
+      "version": 1,
+      "scriptHash": "73c636955b1bbedcc0c017100b14b938d42973146e3c7d877ac13221",
+      "rewardAddress": "stake_test17peuvd54tvdmahxqcqt3qzc5hyudg2tnz3hrclv80tqnyggc0qlue",
+      "build": {
+        "commit": "e8c2c13aedffa2a2133abadee3e2bfb4bd5a964a",
+        "dirty": false,
+        "compiler": "v1.1.24+bacbeb3"
+      },
+      "reference": {
+        "txHash": "77b60d955275fb9f7cd8fad31b6764adf9c6fb9ee13b5970168e7037c4e976e4",
+        "outputIndex": 0,
+        "address": "addr_test1wr4zgz40g03wuy72uk3txsmkz3g6xw604ykzvakayzmd3wg58x08x"
+      },
+      "registered": true
+    }
+  ],
+  "settings": {
+    "policyId": "671e1164b72862c783a6148627a69b703842951d25ce0097eb34e03c",
+    "tokenName": "73657474696e6773",
+    "address": "addr_test1wpn3uytyku5x93ur5c2gvfaxndcrss54r5juuqyhav6wq0qx4qys3",
+    "seed": {
+      "txHash": "53e93f4aea8a777fd98afa2960afa8a7472e312fc976c3fdd44a05d21593ef72",
+      "outputIndex": 0
+    },
+    "owner": "dcd4ff573e49dcba4fcbfaa6cc7bba9a3d8b73348149692606c1f6cd",
+    "applyDelayMs": 86400000,
+    "fee": {
+      "current": {
+        "feeBps": "50",
+        "treasury": "addr_test1qrwdfl6h8eyaewj0e0a2dnrmh2drmzmnxjq5j6fxqmqldnwekfs3uynqzznw2l530wja4uxhya938kk00uryrueqfq7seg0vph"
+      },
+      "next": null,
+      "nextApply": null
+    }
+  },
+  "current": 1,
+  "tusdcx": {
+    "policyId": "ea240aaf43e2ee13cae5a2b343761451a33b4fa92c2676dd20b6d8b9",
+    "tokenName": "745553444378"
+  }
+}
