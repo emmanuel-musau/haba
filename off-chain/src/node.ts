@@ -1,39 +1,17 @@
 import { existsSync } from "node:fs";
 
 import { config as loadDotenv } from "dotenv";
-import {
-  customNetwork,
-  KoiosProvider,
-  MeshWallet,
-  NetworkInput,
-  resolveRewardAddress,
-  YaciProvider,
-} from "@meshsdk/core";
+import { customNetwork, MeshWallet, NetworkInput, YaciProvider } from "@meshsdk/core";
+
+import { type ChainProvider, createProvider, type Network, NETWORK_IDS, type ProviderConfig } from "./provider.js";
+
+export { type ChainProvider, createProvider, type Network, type ProviderConfig } from "./provider.js";
 
 // Node-only helpers: reading configuration from the environment and wiring up a
 // provider + wallet. Importing this in a browser bundle would pull in `node:fs`
 // (via dotenv); frontends import the package root ("." → ./index), which
-// already carries the bundled blueprint, and build their own BrowserWallet.
-
-const NETWORK_IDS = { preview: 0, preprod: 0, mainnet: 1 } as const;
-export type Network = keyof typeof NETWORK_IDS;
-
-const KOIOS_NETWORKS = { preview: "preview", preprod: "preprod", mainnet: "api" } as const;
-
-// How this project reaches the chain. The choice is driven entirely by the
-// shared ../.env, which is the cardano-init interface contract's connection
-// seam — this code never names the tool that wrote it:
-//
-//   • INDEXER_URL set → a local devnet is up (e.g. Yaci DevKit). Use a
-//     YaciProvider against its Blockfrost-compatible API; no API key is
-//     needed, and the devnet's faucet (YACI_ADMIN_URL) can fund wallets.
-//   • INDEXER_URL absent → Koios for CARDANO_NETWORK, with KOIOS_TOKEN when
-//     it is set.
-export type ChainProvider = KoiosProvider | YaciProvider;
-
-export type ProviderConfig =
-  | { kind: "yaci"; url: string; adminUrl?: string }
-  | { kind: "koios"; network: Network; token?: string };
+// already carries the bundled blueprint and the provider, and build their own
+// BrowserWallet.
 
 export type Env = {
   network: Network;
@@ -100,55 +78,6 @@ export function loadEnv(
       ...(treasury && { treasury }),
     },
   };
-}
-
-/**
- * Yaci Store answers in fields Mesh's YaciProvider does not read: a transaction's `invalid`
- * instead of `valid_contract`, and no registration status on an account.
- */
-class DevnetProvider extends YaciProvider {
-  override async fetchTxInfo(hash: string) {
-    const info = await super.fetchTxInfo(hash);
-    const { invalid } = await this.get(`txs/${hash}`);
-    return typeof invalid === "boolean" ? { ...info, validContract: !invalid } : info;
-  }
-
-  override async fetchAccountInfo(address: string) {
-    const info = await super.fetchAccountInfo(address);
-    const stake = address.startsWith("addr") ? resolveRewardAddress(address) : address;
-    const later = (a: number[], b: number[]) => {
-      const i = a.findIndex((v, j) => v !== b[j]);
-      return i >= 0 && a[i]! > b[i]!;
-    };
-    const latest = async (kind: string) => {
-      let last: number[] | undefined;
-      for (let page = 1; ; page++) {
-        const certs: any[] = await this.get(`stake/${kind}?count=100&page=${page}`);
-        for (const c of certs) {
-          const at = [c.slot, c.tx_index, c.cert_index];
-          if (c.address === stake && (!last || later(at, last))) last = at;
-        }
-        if (certs.length < 100) return last;
-      }
-    };
-    const registered = await latest("registrations");
-    const deregistered = await latest("deregistrations");
-    return { ...info, active: !!registered && (!deregistered || later(registered, deregistered)) };
-  }
-}
-
-/** Construct the chain provider described by the resolved environment. */
-export function createProvider(config: ProviderConfig): ChainProvider {
-  if (config.kind === "yaci") {
-    // Two-arg form wires up the faucet/topup admin API when available.
-    return config.adminUrl
-      ? new DevnetProvider(config.url, config.adminUrl)
-      : new DevnetProvider(config.url);
-  }
-  const network = KOIOS_NETWORKS[config.network];
-  if (config.token) return new KoiosProvider(network, config.token);
-  // Mesh's types require a token, but only a missing one leaves out the Authorization header Koios rejects.
-  return new (KoiosProvider as new (network: string) => KoiosProvider)(network);
 }
 
 /**

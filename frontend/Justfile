@@ -1,0 +1,24 @@
+# Frontend component (React, Vite)
+# Part of haba
+#
+# Imports the off-chain library from its sources, so it installs the off-chain
+# dependencies and bundles the blueprint first. Reads CARDANO_NETWORK from the
+# shared ../.env; Koios is reached through the server at /koios (vite.config.ts
+# here, vercel.json when hosted).
+
+_install:
+    @if [ ! -d node_modules ] || [ package.json -nt node_modules ]; then npm install --no-fund --no-audit --loglevel=error; fi
+    @just -f ../off-chain/Justfile build
+
+# Start the app at http://localhost:5173.
+dev: _install
+    @npx vite
+
+build: _install
+    @npm run --silent build
+
+test: _install
+    @npm run --silent typecheck
+
+clean:
+    @rm -rf node_modules dist
