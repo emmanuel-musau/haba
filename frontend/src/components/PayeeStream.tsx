@@ -164,22 +164,9 @@ export function PayeeStream({
   connected: Connected;
   onChanged(): void;
 }) {
-  const now = useChainNow();
   const [withdrawing, setWithdrawing] = useState(false);
-  const next = nextVesting(escrow.datum, now);
   return (
-    <div className="flex flex-col gap-3 border-t border-border-strong/30 pt-4">
-      {next && (
-        <p className="text-small">
-          {copy.incoming.nextVesting(
-            next.amount,
-            next.date,
-            next.pct,
-            next.period,
-            next.periods,
-          )}
-        </p>
-      )}
+    <div className="flex flex-col gap-3 border-t border-line pt-3.5">
       <p className="text-small text-text-2">{copy.incoming.automatic}</p>
       <div className="flex flex-wrap gap-2">
         <Button variant="quiet" onClick={() => setWithdrawing((w) => !w)}>

@@ -7,13 +7,13 @@ import { chainNow } from "../clock";
 import { copy } from "../copy";
 import { assetInfo, formatAmount, formatAsset, formatDate, shortAddress } from "../format";
 import { heldBy } from "../outcome";
-import { checkTerms, emptyTerms, lengthUnits, type LengthUnit, parseLength, type PayPeriod, type TermsInput } from "../terms";
+import { checkTerms, emptyTerms, lengthUnits, type LengthUnit, parseLength, type PayPeriod, payPeriods, type TermsInput } from "../terms";
 import { useTransaction } from "../transaction";
 import type { Connected } from "../wallet";
-import { Choice, Field, inputClass } from "./Form";
+import { Choice, Field, figureInputClass, inputClass, selectClass } from "./Form";
 import { PayrollRun } from "./PayrollRun";
-import { Button, Panel } from "./States";
-import { networkFeeLine, type OutcomeLine, OutcomeList, TxPanel } from "./TxPanel";
+import { Button } from "./States";
+import { networkFeeLine, type OutcomeLine, OutcomeList, TxPanel, TxSteps } from "./TxPanel";
 
 type Asset = { policy: string; name: string };
 
@@ -43,11 +43,13 @@ export function createLines(rows: StreamRow[], asset: Asset, connected: Connecte
       value: formatAsset(total, asset),
     },
     { label: copy.outcome.protocolFee, value: formatAsset(fee, asset) },
-    { label: copy.outcome.deposit, value: `${ada(deposit)} ADA` },
     ...(built ? [networkFeeLine(built)] : []),
+    { label: copy.outcome.deposit, value: `${ada(deposit)} ADA`, tone: "deposit" },
     {
-      label: copy.outcome.totalDue(ada(deposit + networkFee + (isAda ? total + fee : feeOutput.lovelace)), ada(deposit)),
+      label: copy.outcome.totalDue,
       value: formatAsset(total + fee, asset),
+      tone: "total",
+      detail: copy.outcome.totalAda(ada(deposit + networkFee + (isAda ? total + fee : feeOutput.lovelace)), ada(deposit)),
     },
   ];
 }
@@ -92,19 +94,18 @@ function OneStream({ connected, onCreated }: { connected: Connected; onCreated()
   };
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-      <form className="flex flex-col gap-5" onSubmit={(e) => (e.preventDefault(), review())}>
-        <p className="max-w-prose text-small text-text-2">{copy.create.intro}</p>
+    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+      <form className="flex flex-col gap-[22px] rounded-3xl bg-surface p-5 sm:rounded-panel sm:p-8" onSubmit={(e) => (e.preventDefault(), review())}>
         <Field label={copy.fields.payee} help={copy.create.payeeHelp} problem={problemOf("payee")}>
           {(p) => <input {...p} className={inputClass} value={terms.payee} onChange={set("payee")} autoComplete="off" spellCheck={false} />}
         </Field>
-        <div className="grid gap-5 sm:grid-cols-2">
+        <div className="grid grid-cols-[minmax(0,1fr)_120px] gap-3 sm:grid-cols-[minmax(0,1fr)_170px]">
           <Field label={copy.fields.amount} problem={problemOf("amount")}>
-            {(p) => <input {...p} className={inputClass} inputMode="decimal" value={terms.amount} onChange={set("amount")} />}
+            {(p) => <input {...p} className={figureInputClass} inputMode="decimal" value={terms.amount} onChange={set("amount")} />}
           </Field>
           <Field label={copy.fields.asset}>
             {(p) => (
-              <select {...p} className={inputClass} value={assetIndex} onChange={(e) => setAssetIndex(Number(e.target.value))}>
+              <select {...p} className={selectClass} value={assetIndex} onChange={(e) => setAssetIndex(Number(e.target.value))}>
                 {streamAssets.map((a, i) => (
                   <option key={unitOf(a).unit} value={i}>
                     {assetInfo(a).ticker}
@@ -120,11 +121,11 @@ function OneStream({ connected, onCreated }: { connected: Connected; onCreated()
           problem={problemOf("length")}
         >
           {(p) => (
-            <div className="grid grid-cols-[1fr_auto] gap-2">
-              <input {...p} className={inputClass} inputMode="numeric" value={lengthCount} onChange={(e) => setLengthCount(e.target.value)} />
+            <div className="grid grid-cols-[120px_170px] gap-3">
+              <input {...p} className={figureInputClass} inputMode="numeric" value={lengthCount} onChange={(e) => setLengthCount(e.target.value)} />
               <select
                 aria-label={copy.fields.length}
-                className={inputClass}
+                className={`${selectClass} font-normal`}
                 value={lengthUnit}
                 onChange={(e) => setLengthUnit(e.target.value as LengthUnit)}
               >
@@ -137,55 +138,61 @@ function OneStream({ connected, onCreated }: { connected: Connected; onCreated()
             </div>
           )}
         </Field>
-        <p className="text-small text-text-2">{copy.create.defaults}</p>
+        <p className="border-t border-line pt-[18px] text-[15px] leading-normal text-text-2">{copy.create.defaults}</p>
         {problemOf("payPeriod") && (
-          <p className="text-micro font-semibold text-danger">{`${copy.fields.payPeriod} ${problemOf("payPeriod")}.`}</p>
+          <p className="text-[14px] font-semibold text-danger">{`${copy.fields.payPeriod} ${problemOf("payPeriod")}.`}</p>
         )}
-        <div>
-          <Button variant="quiet" onClick={() => setMore((m) => !m)}>
-            {more ? copy.create.fewerOptions : copy.create.moreOptions}
-          </Button>
-        </div>
+        <button
+          type="button"
+          aria-expanded={more}
+          onClick={() => setMore((m) => !m)}
+          className="inline-flex h-11 items-center gap-2 self-start rounded-pill border border-border-strong px-[18px] text-[15px]"
+        >
+          {more ? copy.create.fewerOptions : copy.create.moreOptions}
+          <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" className={more ? "rotate-180" : ""}>
+            <path d="M3 5l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+          </svg>
+        </button>
         {more && (
-          <div className="flex flex-col gap-5 border-l-2 border-border-strong pl-5">
-            <Choice
-              label={copy.fields.payPeriod}
-              value={terms.payPeriod as PayPeriod}
-              onChange={(payPeriod) => setTerms((t) => ({ ...t, payPeriod }))}
-              options={[
-                { value: "second", label: copy.create.everySecond },
-                { value: "weekly", label: copy.create.weekly },
-                { value: "epoch", label: copy.create.everyFiveDays },
-                { value: "monthly", label: copy.create.monthly },
-              ]}
-            />
-            {terms.payPeriod === "monthly" && <p className="text-micro text-text-2">{copy.create.monthlyNote}</p>}
-            {terms.payPeriod === "epoch" && <p className="text-micro text-text-2">{copy.create.fiveDayNote}</p>}
-            <div className="grid gap-5 sm:grid-cols-2">
+          <>
+            <div className="flex flex-col gap-2.5">
+              <Choice
+                label={copy.fields.payPeriod}
+                look="cards"
+                value={terms.payPeriod as PayPeriod}
+                onChange={(payPeriod) => setTerms((t) => ({ ...t, payPeriod }))}
+                options={payPeriods.map((v) => ({ value: v, label: copy.create.periodCards[v][0], hint: copy.create.periodCards[v][1] }))}
+              />
+              <p className="text-[14px] leading-[1.45] text-text-2">
+                {copy.create.monthlyNote} {copy.create.fiveDayNote}
+              </p>
+            </div>
+            <div className="grid gap-3.5 sm:grid-cols-2">
               <Field label={copy.fields.start} problem={problemOf("start")}>
                 {(p) => <input {...p} type="datetime-local" className={inputClass} value={terms.start} onChange={set("start")} />}
               </Field>
               <Field label={copy.fields.end} problem={problemOf("end")}>
                 {(p) => <input {...p} type="datetime-local" className={inputClass} value={terms.end} onChange={set("end")} />}
               </Field>
+              <Field label={copy.fields.guardian} problem={problemOf("guardian")}>
+                {(p) => <input {...p} className={inputClass} value={terms.guardian} onChange={set("guardian")} autoComplete="off" spellCheck={false} />}
+              </Field>
+              <Field
+                label={copy.fields.reference}
+                help={copy.create.referenceBytes(new TextEncoder().encode(terms.reference.trim()).length)}
+                problem={problemOf("reference")}
+              >
+                {(p) => <input {...p} className={inputClass} value={terms.reference} onChange={set("reference")} />}
+              </Field>
             </div>
-            <Field label={copy.fields.guardian} problem={problemOf("guardian")}>
-              {(p) => <input {...p} className={inputClass} value={terms.guardian} onChange={set("guardian")} autoComplete="off" spellCheck={false} />}
-            </Field>
-            <Field
-              label={copy.fields.reference}
-              help={copy.create.referenceBytes(new TextEncoder().encode(terms.reference.trim()).length)}
-              problem={problemOf("reference")}
-            >
-              {(p) => <input {...p} className={inputClass} value={terms.reference} onChange={set("reference")} />}
-            </Field>
             <Choice
               label={copy.create.streamType}
+              look="cards"
               value={hourly ? "hourly" : "scheduled"}
               onChange={(v) => setHourly(v === "hourly")}
               options={[
-                { value: "scheduled", label: copy.create.scheduled },
-                { value: "hourly", label: copy.create.hourly },
+                { value: "scheduled", label: copy.create.scheduled, hint: copy.create.typeHints.scheduled },
+                { value: "hourly", label: copy.create.hourly, hint: copy.create.typeHints.hourly },
               ]}
             />
             {hourly && (
@@ -198,22 +205,29 @@ function OneStream({ connected, onCreated }: { connected: Connected; onCreated()
                 }
                 problem={problemOf("hours")}
               >
-                {(p) => <input {...p} className={inputClass} inputMode="decimal" value={terms.hours} onChange={set("hours")} />}
+                {(p) => <input {...p} className={figureInputClass} inputMode="decimal" value={terms.hours} onChange={set("hours")} />}
               </Field>
             )}
-          </div>
+          </>
         )}
-        <div>
-          <Button onClick={review} disabled={busy || !createConfig}>
-            {copy.create.reviewAndSign}
-          </Button>
-        </div>
-        {!createConfig && <p className="text-small font-semibold text-danger">{copy.rejections.feeSettings}</p>}
+        <button type="submit" hidden />
       </form>
-      <aside className="flex flex-col gap-4 rounded-inner bg-bg p-6">
-        <h3 className="text-body font-extrabold">{copy.outcome.title}</h3>
-        {"row" in checked && <OutcomeList lines={createLines([checked.row], asset, connected)} />}
-        {"row" in checked && <p className="text-micro text-text-2">{copy.outcome.oneSignature(shortAddress(checked.row.payee))}</p>}
+      <aside aria-label={copy.outcome.beforeYouSign} className="night flex flex-col gap-[18px] rounded-3xl p-5 sm:rounded-panel sm:px-[30px] sm:pt-[30px] sm:pb-7">
+        <div className="flex flex-col gap-1.5">
+          <span className="self-start rounded-pill border border-border-strong px-3.5 py-[5px] text-[14px] text-text-2">{copy.outcome.beforeYouSign}</span>
+          <h2 className="mt-2 text-[28px] leading-none font-extrabold tracking-[-0.04em] sm:text-[36px]">{copy.outcome.title}</h2>
+        </div>
+        {"row" in checked && tx.state.step === "idle" && <OutcomeList lines={createLines([checked.row], asset, connected)} />}
+        {"row" in checked && <p className="text-[14px] leading-[1.45] text-text-2">{copy.outcome.oneSignature(shortAddress(checked.row.payee))}</p>}
+        {!createConfig && <p className="text-[14px] font-semibold text-danger">{copy.rejections.feeSettings}</p>}
+        {tx.state.step === "idle" && (
+          <>
+            <Button variant="sign" onClick={review} disabled={busy || !createConfig}>
+              {copy.create.reviewAndSign}
+            </Button>
+            <TxSteps state={tx.state} />
+          </>
+        )}
         <TxPanel
           state={tx.state}
           outcome={(built) => "row" in checked && <OutcomeList lines={createLines([checked.row], asset, connected, built)} />}
@@ -230,30 +244,34 @@ function OneStream({ connected, onCreated }: { connected: Connected; onCreated()
   );
 }
 
-/** The create panel: one stream from the form, or a payroll run from a CSV file. */
+/** The create screen: one stream from the form, or a payroll run from a CSV file. */
 export function CreateStream({ connected, onCreated, onClose }: { connected: Connected; onCreated(): void; onClose(): void }) {
   const [mode, setMode] = useState<"one" | "csv">("one");
   return (
-    <Panel className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h2 className="text-title-m font-extrabold">{copy.create.title}</h2>
-        <div className="flex flex-wrap items-center gap-3">
-        <Choice
-          label={copy.create.title}
-          hideLabel
-          value={mode}
-          onChange={setMode}
-          options={[
-            { value: "one", label: copy.payrollRun.oneStream },
-            { value: "csv", label: copy.payrollRun.csv },
-          ]}
-        />
-        <Button variant="quiet" onClick={onClose}>
-          {copy.tx.close}
-        </Button>
+    <>
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between sm:gap-6">
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <Choice
+              label={copy.create.title}
+              hideLabel
+              look="segmented"
+              value={mode}
+              onChange={setMode}
+              options={[
+                { value: "one", label: copy.payrollRun.oneStream },
+                { value: "csv", label: copy.payrollRun.csv },
+              ]}
+            />
+            <Button variant="quiet" onClick={onClose}>
+              {copy.tx.close}
+            </Button>
+          </div>
+          <h1 className="text-title-l font-extrabold">{mode === "one" ? copy.create.title : copy.payrollRun.title}</h1>
         </div>
-      </div>
+        <p className="max-w-[420px] text-[16px] leading-normal text-text-2">{mode === "one" ? copy.create.intro : copy.payrollRun.intro}</p>
+      </header>
       {mode === "one" ? <OneStream connected={connected} onCreated={onCreated} /> : <PayrollRun connected={connected} onCreated={onCreated} />}
-    </Panel>
+    </>
   );
 }
