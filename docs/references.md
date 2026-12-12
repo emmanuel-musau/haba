@@ -31,7 +31,7 @@ Ledger rules checked in `IntersectMBO/cardano-ledger`, `eras/conway/impl/src/Car
 ## Chain access
 - Blockfrost is winding down, announced 1 Dec 2026: preview closes 15 Dec 2026, preprod 30 Dec 2026, mainnet 31 Jan 2027.
 - Mesh `@meshsdk/core` 2.0.1 ships `KoiosProvider` (`new KoiosProvider(baseUrl)` or `new KoiosProvider(network, token)`).
-- Koios endpoints used: `credential_utxos`, `address_utxos`, `asset_utxos`, `asset_txs`, `tx_info`, `tx_metadata`, `submittx`, `ogmios`.
+- Koios endpoints used: `credential_utxos`, `asset_utxos`, `asset_txs`, `tx_info`, `submittx`, `ogmios`.
 
 ## Market (checked 2026-12-10)
 - DefiLlama: Cardano DeFi TVL about $39M (rank 35); stablecoins on Cardano about $55.6M.

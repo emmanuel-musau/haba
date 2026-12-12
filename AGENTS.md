@@ -73,7 +73,7 @@ A local throwaway chain for development and integration tests. Its `dev` is a **
 
 ## The protocol
 
-The protocol is Haba's `payment_stream` validator (`on-chain/validators/payment_stream.ak`). Its off-chain side in `off-chain/src/` holds the datum encoding, the earned calculation, deploy, the create, payout and control builders and the tUSDCx test stablecoin. Its design and decisions are in [`docs/design.md`](docs/design.md).
+The protocol is Haba's `payment_stream` validator (`on-chain/validators/payment_stream.ak`). Its off-chain side in `off-chain/src/` holds the datum encoding, the earned calculation, deploy, the create, payout and control builders, the chain reads and the tUSDCx test stablecoin. Its design and decisions are in [`docs/design.md`](docs/design.md).
 
 ## Cardano knowledge: use cardano-dev-skills
 

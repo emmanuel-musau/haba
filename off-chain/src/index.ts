@@ -15,3 +15,4 @@ export * from "./earned.js";
 export * from "./payout.js";
 export * from "./tusdcx.js";
 export * from "./tx.js";
+export * from "./reads.js";
