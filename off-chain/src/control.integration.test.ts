@@ -7,11 +7,12 @@ import { decodePaymentStreamDatum } from "./datum.js";
 import { deployedPayer, devnetReady, fundedChain } from "./devnet.fixture.js";
 import { earned } from "./earned.js";
 import { payout } from "./payout.js";
+import { history, label, stream, streamsByGuardian, streamsByPayee, streamsByPayer } from "./reads.js";
 
 const wait = (until: bigint) => new Promise((r) => setTimeout(r, Math.max(0, Number(until) - Date.now() + 2000)));
 
 describe.runIf(devnetReady)("control actions on a Yaci devnet", () => {
-  it("runs pause, resume, top up and cancel with a key guardian, and clock in and out with a payout", async () => {
+  it("runs pause, resume, top up and cancel with a key guardian, and clock in and out with a payout, and reads them back", async () => {
     const { chain: payer, settings, version, payer: payerAddress, tusdcx } = await deployedPayer();
     const guardian = await fundedChain("50");
     const payee = await fundedChain("50");
@@ -25,7 +26,7 @@ describe.runIf(devnetReady)("control actions on a Yaci devnet", () => {
     const created = await createStreams(
       payer,
       [
-        { payee: payeeAddress, guardian: guardianKey, total: 3_000_000_000n, start: now - day, end: now + 29n * day, payPeriod: 1000n },
+        { payee: payeeAddress, guardian: guardianKey, total: 3_000_000_000n, start: now - day, end: now + 29n * day, payPeriod: 1000n, label: "May salary" },
         { payee: payeeAddress, guardian: guardianKey, total: 400_000_000n, start: now - 6n * day, end: now + 22n * day, workMs: 40n * 3_600_000n },
       ],
       { asset: tusdcx.asset, settings, version },
@@ -95,5 +96,37 @@ describe.runIf(devnetReady)("control actions on a Yaci devnet", () => {
     const [payslip] = await tagged(paidOut.txHashes[0]!, clockedId);
     expect(quantity(payslip!, tusdcx.unit)).toBe(owed);
     expect((await live(clockedId))!.datum.paid).toBe(owed);
+
+    const reads = { versions: [version] };
+    const ids = (escrows: { id: string }[]) => escrows.map((e) => e.id);
+    expect(ids(await streamsByPayer(provider, { type: "key", hash: deserializeAddress(payerAddress).pubKeyHash }, reads))).toEqual([clockedId]);
+    expect(ids(await streamsByPayee(provider, payeeAddress, reads))).toEqual([clockedId]);
+    expect(ids(await streamsByGuardian(provider, guardianKey, reads))).toEqual([clockedId]);
+    expect(await stream(provider, continuousId, reads)).toBeNull();
+    expect((await stream(provider, clockedId, reads))?.datum.paid).toBe(owed);
+    expect([await label(provider, continuousId, reads), await label(provider, clockedId, reads)]).toEqual(["May salary", ""]);
+
+    const continuous = await history(provider, continuousId, reads);
+    expect(continuous.map((e) => [e.action, e.received])).toEqual([
+      ["Create", 0n],
+      ["Pause", 0n],
+      ["Resume", 0n],
+      ["TopUp", 0n],
+      ["Cancel", quantity(toPayee!, tusdcx.unit)],
+    ]);
+    expect(continuous.at(-1)!.datum).toBeNull();
+    const clocked = await history(provider, clockedId, reads);
+    expect(clocked.map((e) => [e.action, e.received])).toEqual([
+      ["Create", 0n],
+      ["ClockIn", 0n],
+      ["ClockOut", 0n],
+      ["ClockIn", 0n],
+      ["Pause", 0n],
+      ["Payout", owed],
+    ]);
+    expect(clocked.at(-1)!.datum!.paid).toBe(owed);
+    for (const events of [continuous, clocked]) {
+      expect(events.map((e) => e.time)).toEqual(events.map((e) => e.time).toSorted((a, b) => a - b));
+    }
   }, 600_000);
 });

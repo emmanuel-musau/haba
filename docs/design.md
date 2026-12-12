@@ -135,7 +135,10 @@ Issues cite these by number.
   - Devnet: Yaci DevKit.
   - Preprod: Koios through Mesh `KoiosProvider` (`@meshsdk/core` 2.0.1, which ships `@meshsdk/provider` 1.9.2); a Koios token is optional.
   - No Blockfrost: its preview network closes 15 Dec 2026, preprod 30 Dec 2026 and mainnet 31 Jan 2027.
-- **D16 No database and no server.** Reads come from Koios: `credential_utxos`, `address_utxos`, `asset_utxos`, `asset_txs`, `tx_info`, `tx_metadata`. A payment stream label is CIP-20 metadata on the create transaction: line `i` of `msg` labels the payment stream at position `i` (D3), empty when it has none, so a label is at most 64 bytes.
+- **D16 No database and no server.** The reads in `off-chain/src/reads.ts` come from Koios: `credential_utxos`, `asset_utxos`, `asset_txs` with `_history` (which includes the burn), and `tx_info` for each transaction's inputs, outputs, redeemers and metadata. A payment stream label is CIP-20 metadata on the create transaction: line `i` of `msg` labels the payment stream at position `i` (D3), empty when it has none, so a label is at most 64 bytes.
+  - A payer's, a payee's and a guardian's payment streams come from the script credentials' UTxOs, filtered by datum (D20). The escrow address carries the stake credential of `refund_to`, not the payer's (D12), so it cannot find a payer's escrows.
+  - A payment stream's history is its transactions in the order each spends the last one's escrow, each with its action (Create, or the escrow's spend redeemer) and the streamed asset the payee's address received in outputs tagged with the ID.
+  - On the devnet Yaci Store answers the same reads: a payment credential is queried as a bech32 `addr_vkh`, the burn comes from `assets/{unit}/history` because `assets/{unit}/transactions` leaves it out, and redeemer data from `scripts/datum/{hash}`.
 - **D17 One earned implementation off-chain** (`off-chain/src/earned.ts`), used by the payout agent and the app, checked against the Aiken test vectors. It reads the D10 constants from `blueprint/constants.json`, which the on-chain build writes from `constants.ak`.
 - **D18 Test stablecoin** tUSDCx: a native-script policy signed by the issuing wallet's key, 6 decimals, devnet and preprod only. It is Haba's own test token, not Circle's USDCx.
 - **D19 App:** React, Vite, TypeScript, Tailwind, Mesh CIP-30 wallet. Static build, started with `just frontend`.
@@ -153,7 +156,7 @@ Issues cite these by number.
 - **D20 Stated limits:**
   - Amounts and addresses are public.
   - The contract is not audited.
-  - Payee lookups scan the script credential's UTxOs.
+  - Payer, payee and guardian lookups scan the script credential's UTxOs.
 
 ## Scope
 **Cut order if late:**
