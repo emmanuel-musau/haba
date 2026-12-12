@@ -5,7 +5,6 @@ import {
   earned,
   type Escrow,
   lovelaceOf,
-  nextVestingDate,
   pause,
   resume,
   topUp,
@@ -17,9 +16,9 @@ import { type ReactNode, useState } from "react";
 import { versions } from "../chain";
 import { useChainNow } from "../clock";
 import { copy } from "../copy";
-import { assetInfo, formatAmount, formatAsset, formatDate, formatDateTime, parseAmount, shortAddress } from "../format";
+import { assetInfo, formatAmount, formatAsset, parseAmount, shortAddress } from "../format";
 import { boundsOf, heldBy } from "../outcome";
-import { type Status, statusOf } from "../status";
+import { nextVestingText, type Status, statusOf } from "../status";
 import { useReferences } from "../streams";
 import { DAY_MS, rateOf } from "../terms";
 import { totalsByAsset } from "../totals";
@@ -27,6 +26,7 @@ import { useTransaction } from "../transaction";
 import type { Connected } from "../wallet";
 import { Amount } from "./Amount";
 import { Choice, Field, inputClass } from "./Form";
+import { StreamLink } from "./Shell";
 import { Button } from "./States";
 import { networkFeeLine, OutcomeList, TxPanel } from "./TxPanel";
 
@@ -147,14 +147,6 @@ function ActionPanel({
   );
 }
 
-function nextVesting(d: Escrow["datum"], status: Status, now: bigint) {
-  if (status === "paused") return copy.outgoing.pausedSince(formatDate(d.pausedAt!));
-  if (status === "ended") return copy.outgoing.donePaid(formatDate(d.end + d.pausedFor));
-  if (d.payPeriod === 1000n || d.kind.type === "clocked") return copy.outgoing.asAccrued;
-  const next = nextVestingDate(d, now);
-  return next === null ? "" : formatDateTime(next);
-}
-
 const th = "px-3 py-2 text-left text-micro font-semibold text-text-3 whitespace-nowrap";
 const td = "px-3 py-3 text-small align-top";
 const figure = `${td} whitespace-nowrap text-right`;
@@ -224,10 +216,11 @@ export function StreamTable({ streams, connected, onChanged }: { streams: Escrow
                   <td className={`${figure} text-payable`}>
                     <Amount quantity={v - d.paid} decimals={decimals} />
                   </td>
-                  <td className={td}>{nextVesting(d, status, now)}</td>
+                  <td className={td}>{nextVestingText(d, status, now)}</td>
                   <td className={`${td} font-semibold ${status === "paused" ? "text-warning" : ""}`}>{copy.status[status]}</td>
                   <td className={td}>
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <StreamLink id={id}>{copy.outgoing.viewStream}</StreamLink>
                       {actions.map((a) => (
                         <Button key={a} variant={a === "cancel" ? "danger" : "quiet"} onClick={() => setOpen({ id, action: a })}>
                           {a === "addFunds" ? copy.outgoing.addFunds : copy.outgoing[a]}

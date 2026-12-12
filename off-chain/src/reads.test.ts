@@ -60,7 +60,7 @@ const txInfo: Record<string, object> = {
   },
   [tx("03")]: {
     tx_hash: tx("03"),
-    inputs: [created[1]],
+    inputs: [created[1], out(tx("08"), 0, other, [])],
     outputs: [paid, out(tx("03"), 1, payee, [[usd.policy, usd.name, 300]], "5820" + ids[1])],
     plutus_contracts: [spending(created[1], spendRedeemerToData("Payout"))],
   },
@@ -91,9 +91,9 @@ const reads = { versions: [{ scriptHash }] };
 describe("reads on Koios", () => {
   it("lists a closed payment stream's actions in order with what its payee received, and its label", async () => {
     expect(await history(koios, ids[1], reads)).toMatchObject([
-      { txHash: tx("02"), time: 100_000, action: "Create", received: 0n, datum: { paid: 0n } },
-      { txHash: tx("03"), time: 200_000, action: "Payout", received: 300n, datum: { paid: 300n } },
-      { txHash: tx("04"), time: 300_000, action: "Cancel", received: 200n, datum: null },
+      { txHash: tx("02"), time: 100_000, action: "Create", received: 0n, datum: { paid: 0n }, submittedBy: payer },
+      { txHash: tx("03"), time: 200_000, action: "Payout", received: 300n, datum: { paid: 300n }, submittedBy: other },
+      { txHash: tx("04"), time: 300_000, action: "Cancel", received: 200n, datum: null, submittedBy: payer },
     ]);
     expect([await label(koios, ids[0], reads), await label(koios, ids[1], reads)]).toEqual(["", "Rent"]);
     expect((await streamsByPayee(koios, payee, reads)).map((e) => e.id)).toEqual([ids[1]]);

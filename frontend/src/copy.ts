@@ -188,6 +188,19 @@ export const copy = {
     public: "Amounts and addresses are public. Anyone with this link can view them.",
     notAudited: "The contract has not been independently audited. Use amounts you can afford to lose.",
     history: { when: "When", what: "What happened", amount: "Amount", submittedBy: "Submitted by", link: "Link" },
+    events: {
+      Create: "Stream created",
+      Pause: "Paused",
+      Resume: "Resumed",
+      TopUp: "Funds added",
+      Cancel: "Cancelled",
+      Payout: "Payout",
+      ClockIn: "Clocked in",
+      ClockOut: "Clocked out",
+    },
+    stream: "Stream",
+    notFound: "No payment stream has this ID. Check the link.",
+    loadFailed: "This stream could not be read. Check your connection, then try again.",
   },
 
   states: {

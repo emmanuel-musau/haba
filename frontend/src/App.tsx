@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import { CreateStream } from "./components/CreateStream";
 import { PayeeStream } from "./components/PayeeStream";
+import { PublicStream } from "./components/PublicStream";
 import {
   Button,
   Message,
@@ -14,7 +15,7 @@ import { AppShell, WalletConnect } from "./components/Shell";
 import { StreamList } from "./components/StreamList";
 import { StreamTable } from "./components/StreamTable";
 import { copy } from "./copy";
-import { useRole } from "./route";
+import { useRole, useStreamId } from "./route";
 import { type Role, type Streams, useStreams } from "./streams";
 import { type Connected, useWallet } from "./wallet";
 
@@ -141,6 +142,18 @@ function PayerView({
 }
 
 export function App() {
+  const id = useStreamId();
+  return id === null ? (
+    <RolePage />
+  ) : (
+    <AppShell>
+      <h1 className="text-title-l font-extrabold">{copy.publicPage.title}</h1>
+      <PublicStream key={id} id={id} />
+    </AppShell>
+  );
+}
+
+function RolePage() {
   const role = useRole();
   return (
     <AppShell role={role}>

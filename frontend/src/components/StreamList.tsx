@@ -6,6 +6,7 @@ import { copy } from "../copy";
 import { assetInfo, shortHex } from "../format";
 import { statusOf } from "../status";
 import { Amount } from "./Amount";
+import { StreamLink } from "./Shell";
 
 function Figure({
   label,
@@ -25,6 +26,44 @@ function Figure({
         <Amount quantity={quantity} decimals={decimals} />
       </dd>
     </div>
+  );
+}
+
+/** The accrued, vested, paid and payable now figures of a stream. */
+export function Figures({
+  figures: { accrued, vested, paid },
+  decimals,
+}: {
+  figures: { accrued: bigint; vested: bigint; paid: bigint };
+  decimals: number;
+}) {
+  return (
+    <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+      <Figure
+        label={copy.figures.accrued}
+        quantity={accrued}
+        decimals={decimals}
+        tone="text-accrued"
+      />
+      <Figure
+        label={copy.figures.vested}
+        quantity={vested}
+        decimals={decimals}
+        tone="text-vested"
+      />
+      <Figure
+        label={copy.figures.paid}
+        quantity={paid}
+        decimals={decimals}
+        tone="text-paid"
+      />
+      <Figure
+        label={copy.figures.payableNow}
+        quantity={vested - paid}
+        decimals={decimals}
+        tone="text-payable"
+      />
+    </dl>
   );
 }
 
@@ -52,39 +91,21 @@ export function StreamList({
               <span className="text-micro font-semibold text-text-3">
                 {copy.figures.stream}
               </span>
-              <span className="figures text-small font-semibold">
+              <StreamLink id={id} className="figures text-small font-semibold">
                 {shortHex(id)}
-              </span>
+              </StreamLink>
               <span className="text-micro text-text-2">
                 {copy.status[statusOf(datum, now)]} · {ticker}
               </span>
             </div>
-            <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-              <Figure
-                label={copy.figures.accrued}
-                quantity={earned(datum, now)}
-                decimals={decimals}
-                tone="text-accrued"
-              />
-              <Figure
-                label={copy.figures.vested}
-                quantity={v}
-                decimals={decimals}
-                tone="text-vested"
-              />
-              <Figure
-                label={copy.figures.paid}
-                quantity={datum.paid}
-                decimals={decimals}
-                tone="text-paid"
-              />
-              <Figure
-                label={copy.figures.payableNow}
-                quantity={v - datum.paid}
-                decimals={decimals}
-                tone="text-payable"
-              />
-            </dl>
+            <Figures
+              figures={{
+                accrued: earned(datum, now),
+                vested: v,
+                paid: datum.paid,
+              }}
+              decimals={decimals}
+            />
             {extra && <div className="sm:col-span-2">{extra(escrow)}</div>}
           </li>
         );
