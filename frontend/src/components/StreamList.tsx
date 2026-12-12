@@ -1,11 +1,11 @@
-import { earned, type Escrow, vested } from "haba-off-chain";
+import type { Escrow } from "haba-off-chain";
 import type { ReactNode } from "react";
 
 import { useChainNow } from "../clock";
 import { copy } from "../copy";
-import { assetInfo, formatAmount, formatDate, shortAddress } from "../format";
+import { assetInfo, formatAmount, formatDate, shortHex } from "../format";
 import { nextVesting } from "../statement";
-import { statusOf } from "../status";
+import { leadOf, splitOf, statusOf } from "../status";
 import { useReferences } from "../streams";
 import { DAY_MS, payPeriodOf, rateOf } from "../terms";
 import { Amount } from "./Amount";
@@ -15,8 +15,9 @@ import { StreamLink } from "./Shell";
 const marks = {
   vested: "rounded-[2px] bg-vested",
   paid: "rounded-full bg-paid",
-  payable: "rounded-[2px] border-2 border-payable-edge",
 };
+
+const leadTones = { accrued: "text-accrued", vested: "text-vested", paid: "text-paid" };
 
 function Mini({ mark, label, value }: { mark: keyof typeof marks; label: string; value: string }) {
   return (
@@ -30,7 +31,7 @@ function Mini({ mark, label, value }: { mark: keyof typeof marks; label: string;
   );
 }
 
-/** Each stream as a card: its status, real-time accrued figure, vested, paid and payable now, progress through its pay period, and `extra` below. */
+/** Each stream as a card: its status, the figure it leads with in real time, the rest of its split, progress through its pay period, and `extra` below. */
 export function StreamList({ streams, extra }: { streams: Escrow[]; extra?: (escrow: Escrow) => ReactNode }) {
   const now = useChainNow();
   const references = useReferences(streams.map((s) => s.id));
@@ -40,7 +41,8 @@ export function StreamList({ streams, extra }: { streams: Escrow[]; extra?: (esc
         const { id, datum: d } = escrow;
         const { decimals } = assetInfo(d.asset);
         const status = statusOf(d, now);
-        const v = vested(d, now);
+        const split = splitOf(d, now);
+        const lead = leadOf(d, status, split);
         const next = status === "active" ? nextVesting(d, now) : null;
         const note =
           status === "paused"
@@ -51,41 +53,36 @@ export function StreamList({ streams, extra }: { streams: Escrow[]; extra?: (esc
                 ? copy.incoming.hourly.pausedUntilClockIn
                 : next
                   ? copy.balance.nextVesting(next.amount, next.date)
-                  : copy.balance.vestsWithAccrued;
+                  : null;
         const fmt = (q: bigint) => formatAmount(q, decimals);
         return (
-          <li key={id} className="flex flex-col gap-3.5 rounded-3xl bg-surface p-5">
+          <li key={id} className="relative flex flex-col gap-3.5 rounded-3xl bg-surface p-5 ring-border-strong transition-shadow hover:ring-1">
             <div className="flex items-center justify-between gap-2">
               <StatusPill status={status} />
               <span className="text-[12px] text-text-2">{d.kind.type === "clocked" ? rateOf(d) : payPeriodOf(d)}</span>
             </div>
-            <p className="text-[13px] text-text-2">
-              <StreamLink id={id} className="font-semibold text-text underline-offset-2 hover:underline">
-                {references[id] || copy.outgoing.viewStream}
-              </StreamLink>{" "}
-              · <span className="figures">{shortAddress(d.payee)}</span>
-            </p>
+            <StreamLink id={id} className="truncate text-[15px] font-semibold text-text underline-offset-2 after:absolute after:inset-0 after:rounded-3xl after:content-[''] hover:underline">
+              {references[id] || shortHex(id)}
+            </StreamLink>
             <div>
-              <p className="mb-0.5 text-[12px] text-text-2">{copy.figures.accrued}</p>
-              <p className="text-[44px] leading-[0.95] font-extrabold tracking-[-0.045em] whitespace-nowrap text-accrued">
-                <Amount quantity={earned(d, now)} decimals={decimals} fractionClass="text-[0.55em] opacity-60" />
+              <p className="mb-0.5 text-[12px] text-text-2">{copy.figures[lead]}</p>
+              <p className={`text-[44px] leading-[0.95] font-extrabold tracking-[-0.045em] whitespace-nowrap ${leadTones[lead]}`}>
+                <Amount quantity={split[lead]} decimals={decimals} fractionClass="text-[0.55em] opacity-60" />
               </p>
             </div>
-            <div className="grid grid-cols-3 gap-2 text-[12px] text-text-2">
-              <Mini mark="vested" label={copy.figures.vested} value={fmt(v)} />
-              <Mini mark="paid" label={copy.figures.paid} value={fmt(d.paid)} />
-              <Mini mark="payable" label={copy.figures.payableNow} value={fmt(v - d.paid)} />
-            </div>
-            {next && (
-              <div className="flex flex-col gap-1.5">
-                <div aria-hidden className="h-2 overflow-hidden rounded-[4px] bg-line">
-                  <b className="block h-full bg-vested" style={{ width: next.pct }} />
-                </div>
-                <span className="text-[12px] text-text-2">{copy.balance.through(next.pct, next.period, next.periods)}</span>
+            {lead !== "paid" && (
+              <div className="grid grid-cols-2 gap-2 text-[12px] text-text-2">
+                {lead === "accrued" && <Mini mark="vested" label={copy.figures.vested} value={fmt(split.vested)} />}
+                <Mini mark="paid" label={copy.figures.paid} value={fmt(split.paid)} />
               </div>
             )}
-            <p className="mt-0.5 text-[13px] leading-[1.45] text-text">{note}</p>
-            {extra?.(escrow)}
+            {next && (
+              <div role="img" aria-label={copy.balance.through(next.pct, next.period, next.periods)} className="h-2 overflow-hidden rounded-[4px] bg-line">
+                <b className="block h-full bg-vested" style={{ width: next.pct }} />
+              </div>
+            )}
+            {note && <p className="mt-0.5 text-[13px] leading-[1.45] text-text">{note}</p>}
+            {extra && <div className="relative z-10">{extra(escrow)}</div>}
           </li>
         );
       })}

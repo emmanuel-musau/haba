@@ -9,7 +9,6 @@ import {
   resume,
   topUp,
   unitOf,
-  vested,
 } from "haba-off-chain";
 import { type ReactNode, useState } from "react";
 
@@ -18,7 +17,7 @@ import { useChainNow } from "../clock";
 import { copy } from "../copy";
 import { assetInfo, formatAmount, formatAsset, parseAmount, shortAddress } from "../format";
 import { boundsOf, heldBy } from "../outcome";
-import { nextVestingText, type Status, statusOf } from "../status";
+import { nextVestingText, splitOf, type Status, statusOf, vestsAsAccrued } from "../status";
 import { useReferences } from "../streams";
 import { DAY_MS, rateOf } from "../terms";
 import { totalsByAsset } from "../totals";
@@ -198,7 +197,7 @@ export function StreamTable({
         <table className="w-full min-w-[1272px] table-fixed border-collapse">
           <caption className="sr-only">{copy.outgoing.title}</caption>
           <colgroup>
-            {[140, 120, 110, 150, 96, 96, 84, 130, 120, 226].map((w, i) => (
+            {[140, 120, 110, 150, 140, 136, 130, 120, 226].map((w, i) => (
               <col key={i} style={{ width: w }} />
             ))}
           </colgroup>
@@ -210,7 +209,6 @@ export function StreamTable({
               <th className={`${th} text-right text-accrued`}>{copy.figures.accrued}</th>
               <th className={`${th} text-right text-vested`}>{copy.figures.vested}</th>
               <th className={`${th} text-right text-paid`}>{copy.figures.paid}</th>
-              <th className={`${th} text-right`}>{copy.figures.payableNow}</th>
               <th className={th}>{copy.table.nextVesting}</th>
               <th className={th}>{copy.figures.status}</th>
               <th className={th}>{copy.table.actions}</th>
@@ -220,7 +218,7 @@ export function StreamTable({
             {shown.map(({ escrow, status }) => {
               const { id, datum: d } = escrow;
               const { decimals } = assetInfo(d.asset);
-              const v = vested(d, now);
+              const split = splitOf(d, now);
               const actions = actionsOf(escrow, status);
               return [
                 <tr key={id}>
@@ -232,16 +230,13 @@ export function StreamTable({
                   </td>
                   <td className={`${td} text-right leading-tight`}>{rateOf(d)}</td>
                   <td className={`${figure} text-[17px] font-semibold`}>
-                    <Amount quantity={earned(d, now)} decimals={decimals} fractionClass="text-[0.72em] opacity-60" />
-                  </td>
-                  <td className={figure}>
-                    <Amount quantity={v} decimals={decimals} />
-                  </td>
-                  <td className={figure}>
-                    <Amount quantity={d.paid} decimals={decimals} />
+                    {vestsAsAccrued(d) ? "·" : <Amount quantity={split.accrued} decimals={decimals} fractionClass="text-[0.72em] opacity-60" />}
                   </td>
                   <td className={`${figure} font-semibold`}>
-                    <Amount quantity={v - d.paid} decimals={decimals} />
+                    <Amount quantity={split.vested} decimals={decimals} />
+                  </td>
+                  <td className={figure}>
+                    <Amount quantity={split.paid} decimals={decimals} />
                   </td>
                   <td className={`${td} pl-3 leading-tight`}>{nextVestingText(d, status, now)}</td>
                   <td className={td}>
@@ -267,7 +262,7 @@ export function StreamTable({
                 </tr>,
                 open?.id === id && (
                   <tr key={`${id}-action`}>
-                    <td colSpan={10} className="pb-4">
+                    <td colSpan={9} className="pb-4">
                       <div className="sticky left-0 max-w-[min(640px,calc(100vw-4rem))]">
                         <ActionPanel
                           action={open.action}
@@ -296,12 +291,11 @@ export function StreamTable({
                   <td className={`${foot} figures text-right text-accrued`}>
                     <Amount quantity={t.accrued} decimals={decimals} />
                   </td>
-                  <td className={`${foot} text-right font-medium text-text-3`}>·</td>
+                  <td className={`${foot} figures text-right text-vested`}>
+                    <Amount quantity={t.vested} decimals={decimals} />
+                  </td>
                   <td className={`${foot} figures text-right text-paid`}>
                     <Amount quantity={t.paid} decimals={decimals} />
-                  </td>
-                  <td className={`${foot} figures text-right`}>
-                    <Amount quantity={t.payableNow} decimals={decimals} />
                   </td>
                   <td className={`${foot} pl-3 text-[14px] font-medium text-text-2`} colSpan={3}>
                     {copy.outgoing.remainingInEscrow(formatAmount(t.remaining, decimals), ticker)}

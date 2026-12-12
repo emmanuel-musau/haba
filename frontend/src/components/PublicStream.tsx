@@ -1,10 +1,8 @@
 import {
-  earned,
   history,
   type PaymentStreamDatum,
   sameCredential,
   type StreamEvent,
-  vested,
 } from "haba-off-chain";
 import { type ReactNode, useEffect, useState } from "react";
 
@@ -19,7 +17,7 @@ import {
   shortAddress,
   shortHex,
 } from "../format";
-import { type Status, statusOf } from "../status";
+import { splitOf, type Status, statusOf } from "../status";
 import { useReferences } from "../streams";
 import { credentialOf, DAY_MS, payPeriodOf, rateOf } from "../terms";
 import { RealtimeBalance } from "./Balance";
@@ -77,9 +75,6 @@ function Header({ id, createTx }: { id: string; createTx: string }) {
   return (
     <header className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between sm:gap-6">
       <div className="flex flex-col gap-2 sm:gap-3">
-        <span className="text-[13px] text-text-2 sm:text-[14px]">
-          {copy.publicPage.title}
-        </span>
         <h1 className="text-title-l font-extrabold">
           {reference || shortHex(id)}
         </h1>
@@ -268,14 +263,12 @@ function History({
 function Notices() {
   const t = copy.publicPage.noticeTitles;
   const notices = [
-    [t.chain, copy.publicPage.noServer],
     [t.public, copy.publicPage.public],
     [t.audit, copy.publicPage.notAudited],
   ];
   return (
     <section
-      aria-label={copy.publicPage.title}
-      className="grid gap-3 rounded-3xl bg-text p-5 text-bg sm:grid-cols-3 sm:gap-8 sm:rounded-panel sm:px-8 sm:py-7"
+      className="grid gap-3 rounded-3xl bg-text p-5 text-bg sm:grid-cols-2 sm:gap-8 sm:rounded-panel sm:px-8 sm:py-7"
     >
       {notices.map(([title, body]) => (
         <div key={title}>
@@ -306,9 +299,7 @@ function Stream({ id, events }: { id: string; events: StreamEvent[] }) {
       ? [{ time: BigInt(e.time), paid: (running += e.received) }]
       : [],
   );
-  const figures = open
-    ? { accrued: earned(last, now), vested: vested(last, now), paid: last.paid }
-    : { accrued: running, vested: running, paid: running };
+  const split = open ? splitOf(last, now) : { accrued: 0n, vested: 0n, paid: running };
   const closedOn = formatDate(BigInt(events.at(-1)!.time));
   const note =
     status === "paused"
@@ -329,7 +320,7 @@ function Stream({ id, events }: { id: string; events: StreamEvent[] }) {
       <Header id={id} createTx={events[0]!.txHash} />
       <RealtimeBalance
         datum={last}
-        figures={figures}
+        split={split}
         status={status}
         now={now}
         payouts={payouts}

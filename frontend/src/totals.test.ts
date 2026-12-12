@@ -24,7 +24,7 @@ const stream = (over: Partial<PaymentStreamDatum>): PaymentStreamDatum => ({
 });
 
 describe("totalsByAsset", () => {
-  it("sums accrued, paid, payable now and remaining in escrow per asset", () => {
+  it("sums accrued this period, vested and not yet paid, paid and remaining in escrow per asset", () => {
     const totals = totalsByAsset(
       [
         stream({ paid: 300n, paidPeriods: 3n }),
@@ -34,8 +34,8 @@ describe("totalsByAsset", () => {
       450n,
     );
     expect(totals).toEqual([
-      { asset: tusdcx, streams: 2, accrued: 450n + 250n, paid: 300n, payableNow: 400n - 300n + 200n, remaining: 900n + 1_200n },
-      { asset: ada, streams: 1, accrued: 450n, paid: 0n, payableNow: 400n, remaining: 600n },
+      { asset: tusdcx, streams: 2, accrued: 450n - 400n + (250n - 200n), vested: 400n - 300n + 200n, paid: 300n, remaining: 900n + 1_200n },
+      { asset: ada, streams: 1, accrued: 450n - 400n, vested: 400n, paid: 0n, remaining: 600n },
     ]);
   });
 });

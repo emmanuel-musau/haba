@@ -16,11 +16,12 @@ The UI speaks like a payroll product. Code and `design.md` keep the protocol nam
 
 | UI | Code and design.md | Meaning |
 |---|---|---|
-| Accrued | earned (`earned`, D5) | Pay built up to this second; stops while paused |
-| Vested | vested (`vested`, D5) | Accrued pay past a pay period end; steps up once per period |
-| Paid | `paid` | Already sent to the payee |
-| Payable now | vested − paid | What the next payout sends |
-| Real-time balance | the accrued figure, updated each second | Never "counter" |
+| Accrued this period | earned − vested (`earned`, `vested`, D5) | Pay built up in the current pay period to this second; stops while paused |
+| Vested, ready to pay | vested − paid | Pay past a pay period end and not yet sent; what the next payout sends |
+| Paid to date | `paid` | Already sent to the payee |
+| Real-time balance | the lead figure, updated each second | Never "counter" |
+
+The three figures add up to everything earned. A stream leads with accrued this period; one that vests as it accrues (every second, or hourly) or has ended leads with vested, ready to pay; one with nothing left leads with paid to date. The chart and its summary keep the running totals.
 | Remaining in escrow | total − paid | Still held for the payee |
 | Refundable ADA deposit | the ADA reserve (D10) | Returned to the payer when the stream ends |
 | Add funds | TopUp | Payer only, scheduled streams only |
@@ -101,8 +102,8 @@ Plus Jakarta Sans for everything: 800 for headlines and figures, 400 to 600 for 
 The remaining roles in the colour table become tokens the same way.
 
 ## Real-time balance
-- Accrued updates every second in tabular numerals, decimals dimmed to 55%. 4 decimals on a stream page, 2 everywhere else.
-- Beside it: vested, paid and payable now as tiles, and the next vesting date and amount with the percentage through the current period.
+- The lead figure updates every second in tabular numerals, decimals dimmed to 55%. 4 decimals on a stream page, 2 everywhere else.
+- Beside it: the figures after the lead as tiles, and the next vesting date and amount with the percentage through the current period.
 - Monthly shows the drift note (D6). Paused freezes the figure.
 - The stream page chart draws accrued as a line, vested as steps and paid as dots.
 
@@ -111,7 +112,7 @@ The remaining roles in the colour table become tokens the same way.
 |---|---|---|
 | Create a payment stream | #21 | Payee, amount, asset, length first; defaults per D27; more options: pay period, start and end dates, guardian, reference, stream type. Outcome panel beside the form. |
 | Payroll run (CSV) | #21, cut-if-late | Upload, row checks inline, one asset per run, totals and fee, progress across transactions |
-| Outgoing payments | #21 | Table: payee, reference, rate, accrued, vested, paid, payable now, next vesting, status, actions; totals row; inline action panels with outcomes |
+| Outgoing payments | #21 | Table: payee, reference, rate, accrued this period, vested ready to pay, paid to date, next vesting, status, actions; totals row; inline action panels with outcomes |
 | Incoming payments | #22 | Stream cards with the balance, automatic payout note, withdraw panel with its collateral note, payout history, statement (CSV), cancel |
 | Hourly streams | #47, cut-if-late | Clock in and out, session timer, worked time, hours remaining, notice at 23 hours |
 | Streams you oversee | #23 | The outgoing table with pause, resume and cancel only; multisig approvals showing which credential must sign |
@@ -132,9 +133,13 @@ Every data view has: empty, loading (skeletons the size of the content), load fa
 | Cancelled | Payee received everything accrued; the rest and the deposit went back to the payer |
 
 ## Copy deck
+
+Copy states figures, dates, status facts, warnings and disclosures the user needs. It does not explain how the app works.
 Placeholders are in braces. Times are 12-hour.
 
-**Everywhere:** Connect wallet · Account menu · Payer · Payee · Guardian · Copy address · Copied · Copy link · View on explorer · Retry · Try again · "Amounts are in {ticker}. Accrued updates every second from the stream terms, read from the chain."
+**Home:** Real-time balance · "{n} open streams" · Streams by status · Every open stream · "No open payment streams yet"
+
+**Everywhere:** Connect wallet · Account menu · Payer · Payee · Guardian · Copy address · Copied · Copy link · View on explorer · Retry · Try again · "Amounts are in {ticker}."
 
 **Create:** "Create a payment stream" · "Pay accrues every second and vests at the end of each pay period. You can pause or cancel at any time. Accrued pay cannot be reversed." · Payee: "The wallet address that receives pay. Paste an address or choose a saved reference." · Length: "Ends on {date} if it starts now." · "Defaults: starts now, pays monthly in 12 periods, and you are the guardian." · More options · Fewer options · Pay period: Every second · Weekly · Every 5 days · Monthly (12 equal periods) · "Monthly means 12 equal periods of about 30.4 days. Vesting dates can differ from calendar dates by up to two days." · "A 5-day period starts at the next period boundary." · Reference: "{n} of 64 bytes. Stored with the stream on the chain and visible to anyone." · Stream type: Scheduled · Hourly · "Contracted hours · Hourly rate: {rate} {ticker}. A session counts for at most 24 hours." · Review and sign
 
@@ -154,18 +159,18 @@ Placeholders are in braces. Times are 12-hour.
 
 **Streams you oversee:** "You can pause, resume or cancel these streams. You cannot add funds, and accrued pay cannot be reversed." · "Only pause, resume and cancel are available here. Each action shows its outcome and network fee before your wallet asks for a signature." · "This guardian is a multisig. {k} of {n} credentials must approve." · Credential {i}, this wallet · Approved · Waiting · "One more credential must sign before the {action} can proceed. Share the transaction from your wallet." · Add your signature
 
-**Public stream page:** "Public payment stream · read from the chain, no wallet needed" · Payer · Payee · Guardian · Asset · Pay period · Rate · Started · Ends · Next vesting · "Haba runs no database or server. Every figure is calculated from this stream's terms and the current time, and the page remains available after the stream ends." · "Amounts and addresses are public. Anyone with this link can view them." · "The contract has not been independently audited. Use amounts you can afford to lose." · Stream · History events: Stream created · Paused · Resumed · Funds added · Cancelled · Payout · Clocked in · Clocked out · "No payment stream has this ID. Check the link." · "This stream could not be read. Check your connection, then try again."
+**Public stream page:** Payer · Payee · Guardian · Asset · Pay period · Rate · Started · Ends · Next vesting · "Amounts and addresses are public. Anyone with this link can view them." · "The contract has not been independently audited. Use amounts you can afford to lose." · Stream · History events: Stream created · Paused · Resumed · Funds added · Cancelled · Payout · Clocked in · Clocked out · "No payment stream has this ID. Check the link." · "This stream could not be read. Check your connection, then try again."
 
 **Empty, gate and transaction states:**
 - Empty, payer: "Create your first stream. Pay salaries, contractors and retainers in stablecoins. Pay accrues every second and is paid out automatically."
 - Empty, payee: "Incoming payments appear here. Payment streams sent to {address} appear here with their real-time balance."
-- Not connected: "Connect a wallet to see your streams. Haba reads your streams from the chain. Connect a wallet to continue, or open a stream with its link."
+- Not connected: "Connect a wallet to see your streams."
 - Load failed: "Balances could not be loaded. Your streams are unaffected and continue to pay. Check your connection, then try again."
 - Transaction: Review before you sign · Waiting for your signature · Submitted · Confirmed · "Stream created. Accrual has started."
-- Ended: "Fully paid on {date}. {n} of {n} payouts sent. The public page stays open."
+- Ended: "Fully paid on {date}. {n} of {n} payouts sent."
 - Cancelled: "Cancelled on {date}. {payee} received {amount} on top of the {amount} already paid. The payer received {amount} and a {deposit} ADA deposit refund."
-- Scheduled: "Starts {date}, in {n} days. Nothing accrues until then. The payer can still pause or cancel."
-- Paused: "Paused on {date}. Accrual is stopped. On resume, the end date moves later by the time paused."
+- Scheduled: "Starts {date}, in {n} days."
+- Paused: "Paused on {date}."
 
 ### Rejections
 Shown inline, next to what caused them. The source is where the off-chain builders or the validator refuse.

@@ -1,4 +1,4 @@
-import { type Escrow, label, nextVestingDate, streamsByGuardian, streamsByPayee, streamsByPayer } from "haba-off-chain";
+import { type Escrow, label, nextVestingDate, openStreams, streamsByGuardian, streamsByPayee, streamsByPayer } from "haba-off-chain";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { provider, readOptions } from "./chain";
@@ -15,6 +15,9 @@ const reads: Record<Role, (c: Connected) => Promise<Escrow[]>> = {
   guardian: (c) => streamsByGuardian(provider, c.credential, readOptions),
 };
 
+const read = (role: Role | "all", connected: Connected | null) =>
+  role === "all" ? openStreams(provider, readOptions) : connected ? reads[role](connected) : null;
+
 export type Streams = {
   /** Null until the first read succeeds. */
   streams: Escrow[] | null;
@@ -23,16 +26,17 @@ export type Streams = {
   refresh(): void;
 };
 
-/** The open streams where the wallet has `role`, read again every 20 s, on focus, on reconnect and when a vesting date passes. */
-export function useStreams(role: Role, connected: Connected | null, onRefresh?: () => void): Streams {
+/** The open streams where the wallet has `role`, or every open stream for `all`, read again every 20 s, on focus, on reconnect and when a vesting date passes. */
+export function useStreams(role: Role | "all", connected: Connected | null, onRefresh?: () => void): Streams {
   const [state, setState] = useState<{ streams: Escrow[] | null; failed: boolean }>({ streams: null, failed: false });
   const request = useRef(0);
 
   const refresh = useCallback(() => {
-    if (!connected) return;
+    const pending = read(role, connected);
+    if (!pending) return;
     const mine = ++request.current;
     onRefresh?.();
-    reads[role](connected).then(
+    pending.then(
       (streams) => mine === request.current && setState({ streams: streams.sort((a, b) => a.id.localeCompare(b.id)), failed: false }),
       () => mine === request.current && setState((s) => ({ ...s, failed: true })),
     );
