@@ -87,6 +87,7 @@ Issues cite these by number.
   - Clock in, clock out: the payee's payment credential, clocked payment streams only (D29)
   - TopUp: payer
   - Cancel: payer, guardian, or the payee's payment credential
+  - No role or address may be the payment stream script itself: a payout's withdrawal would authorise it, and outputs sent to it cannot be spent. The contract does not refuse it; `createStreams` does
   - `off-chain/src/control.ts` builds each action, and `createStreams` the create, authorised by the wallet's key or by a script credential's withdrawal of 0 (`authorizer`), whose stake credential `registerAuthorizer` registers once. Registering runs a Plutus authorizer under its publish purpose, with `registerRedeemer` when given, so the script must accept that purpose. A script payer names its `refundTo` address. Devnet tests cover a 2-of-3 native multisig and a Plutus authorizer. Clock in and clock out default to a 2-minute range, since the payee loses at most its width (D29)
 - **D9 Payout.** Anyone may submit. The spend handler only checks that the payment stream script's withdrawal is in the transaction. The withdraw handler validates every payment stream input spent with `Payout`, found by its redeemer in the transaction, and needs at least one:
   - the payout is due: `payout_period(lower) > paid_periods` and pay has vested since the last payout, or everything has vested. `payout_period` counts whole payout intervals of accrual time, where the interval is `max(pay_period, 5 days)` (`min_payout_interval_ms`, one epoch on preprod and mainnet)
@@ -160,6 +161,7 @@ Issues cite these by number.
   - Amounts and addresses are public.
   - The contract is not audited.
   - Payer, payee and guardian lookups scan the script credential's UTxOs.
+  - The protocol fee output is not tagged, so two payment stream script versions creating in one transaction can count one treasury output. Fix it before a second version is published or before mainnet. [`SECURITY.md`](../SECURITY.md) lists every known limit.
 
 ## Scope
 **Cut order if late:**

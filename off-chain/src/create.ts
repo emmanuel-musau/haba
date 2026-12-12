@@ -74,6 +74,11 @@ export const streamDatum = (
   kind: row.workMs === undefined ? { type: "continuous" } : { type: "clocked", workMs: row.workMs, clockedInAt: null },
 });
 
+/** Whether a role or address of `datum` is the payment stream script `scriptHash` itself (D8). */
+export const namesScript = (datum: PaymentStreamDatum, scriptHash: string): boolean =>
+  [datum.payer, datum.guardian].some((c) => c?.type === "script" && c.hash === scriptHash) ||
+  [datum.payee, datum.refundTo].some((a) => deserializeAddress(a).scriptHash === scriptHash);
+
 /** The most payment streams one create transaction fits, from docs/measurements.md. */
 export const maxStreamsPerCreate = 19;
 
@@ -126,6 +131,8 @@ export async function createStreams(
   const { isAda, unit } = unitOf(asset);
   const escrows = rows.map((row, i) => {
     const datum = streamDatum(row, asset, payer, refundTo);
+    if (namesScript(datum, version.scriptHash))
+      throw new Error("A payee, guardian, payer or refund address cannot be the payment stream script");
     return escrowOutput(escrowAddress, version.scriptHash, ids[i]!, datum, reserveRequired(datum) + (isAda ? row.total : 0n));
   });
 

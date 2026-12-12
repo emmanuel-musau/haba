@@ -92,6 +92,10 @@ Deployed from commit `e8c2c13` and recorded in [`deployments/preprod.json`](depl
 | Monthly | `edb17310…bde1fc` | 12,000 tUSDCx over 12 months | 1,000 tUSDCx |
 | Paused then resumed | `6af3b128…5b0fca` | 3,000 tUSDCx over 30 days, [paused](https://preprod.cexplorer.io/tx/4b7b0c26c78004c0582cd1bb2dac9781c5cc3b051518d851c7c55bbb51a87bac) and [resumed](https://preprod.cexplorer.io/tx/76a55cc9ad7a6c249249c06b774f482a5948a9ae493f89f6f9b7c5d717128748) | 600 tUSDCx |
 
+## Security
+
+Not audited. [`SECURITY.md`](SECURITY.md) maps each threat to the rule and tests that cover it, lists the known limits and says how to report an issue.
+
 ## Devnet: Yaci DevKit
 
 The `devnet/` directory runs a local throwaway chain via Yaci DevKit. `just test-integration` spins it up, runs an integration smoke test, and tears it down; `just -f devnet/Justfile dev` starts a persistent devnet that off-chain components connect to automatically (via `.env`).
