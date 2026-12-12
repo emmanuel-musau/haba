@@ -50,6 +50,17 @@ just test-off-chain
 
 The devnet and preprod stream tUSDCx, a test stablecoin with 6 decimals minted by `mintTusdcx` in `off-chain/src/tusdcx.ts`. It is Haba's own test token, not Circle's USDCx, and only the wallet that minted it can mint more under the same policy.
 
+## Payout agent
+
+Anyone can pay out vested pay and earn the agent fee, up to 0.1 ADA per payment stream, paid to the wallet that signs. Put a wallet's seed phrase in `MNEMONIC` in `off-chain/.env`, hold a few ADA in it, and run:
+
+```bash
+just payout-agent          # every PAYOUT_AGENT_INTERVAL seconds (default 60)
+just payout-agent --once   # one pass
+```
+
+It pays on the network `.env` points at, using the script versions in `deployments/<network>.json`, and spreads each payout over the hour after it falls due. The `Payout agent` workflow runs `--once` on preprod every 15 minutes with the `PAYOUT_AGENT_MNEMONIC` secret, and `KOIOS_TOKEN` when set.
+
 ## Devnet: Yaci DevKit
 
 The `devnet/` directory runs a local throwaway chain via Yaci DevKit. `just test-integration` spins it up, runs an integration smoke test, and tears it down; `just -f devnet/Justfile dev` starts a persistent devnet that off-chain components connect to automatically (via `.env`).

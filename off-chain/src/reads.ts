@@ -175,22 +175,23 @@ const escrows = (utxos: UTxO[]) =>
 
 const sameCredential = (a: Credential | null, b: Credential) => a?.type === b.type && a.hash === b.hash;
 
-const scriptEscrows = async (provider: ReadProvider, { versions }: ReadOptions) => {
+/** Every open payment stream of the versions, found by scanning the script credentials' UTxOs. */
+export const openStreams = async (provider: ReadProvider, { versions }: ReadOptions): Promise<Escrow[]> => {
   const ix = indexer(provider);
   return escrows((await Promise.all(versions.map((v) => ix.credentialUtxos(v.scriptHash)))).flat());
 };
 
 /** The open payment streams `payer` created, found by scanning the script credentials' UTxOs (D20). */
 export const streamsByPayer = async (provider: ReadProvider, payer: Credential, opts: ReadOptions): Promise<Escrow[]> =>
-  (await scriptEscrows(provider, opts)).filter((e) => sameCredential(e.datum.payer, payer));
+  (await openStreams(provider, opts)).filter((e) => sameCredential(e.datum.payer, payer));
 
 /** The open payment streams paying `address`, found by scanning the script credentials' UTxOs (D20). */
 export const streamsByPayee = async (provider: ReadProvider, address: string, opts: ReadOptions): Promise<Escrow[]> =>
-  (await scriptEscrows(provider, opts)).filter((e) => e.datum.payee === address);
+  (await openStreams(provider, opts)).filter((e) => e.datum.payee === address);
 
 /** The open payment streams `guardian` guards, found by scanning the script credentials' UTxOs (D20). */
 export const streamsByGuardian = async (provider: ReadProvider, guardian: Credential, opts: ReadOptions): Promise<Escrow[]> =>
-  (await scriptEscrows(provider, opts)).filter((e) => sameCredential(e.datum.guardian, guardian));
+  (await openStreams(provider, opts)).filter((e) => sameCredential(e.datum.guardian, guardian));
 
 /** The open payment stream `id`, or null once it is closed or when no version minted it. */
 export async function stream(provider: ReadProvider, id: string, { versions }: ReadOptions): Promise<Escrow | null> {
