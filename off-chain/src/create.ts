@@ -4,7 +4,7 @@ import {
   deserializeAddress,
   deserializeDatum,
   getOutputMinLovelace,
-  guard,
+  Signer,
   IFetcher,
   integer,
   list,
@@ -23,7 +23,7 @@ import { type Credential, feeConfigFromData, mintRedeemerToData, type PaymentStr
 import type { Deployment } from "./deploy.js";
 import { reserveRequired } from "./earned.js";
 import { escrowOutput, networkIdOf, type ScriptVersion, scriptOf, unitOf } from "./escrow.js";
-import { type Chain, send } from "./tx.js";
+import { authorization, type Authorizer, authorizerHash, type Chain, send } from "./tx.js";
 
 type Ref = { txHash: string; outputIndex: number };
 
@@ -44,6 +44,10 @@ export type CreateOptions = {
   asset: { policy: string; name: string };
   settings: Pick<NonNullable<Deployment["settings"]>, "policyId" | "tokenName" | "address">;
   version: Pick<ScriptVersion, "scriptHash" | "reference">;
+  /** A script payer, authorising the create in place of the wallet's key. */
+  authorizer?: Authorizer;
+  /** Signers besides the wallet, such as the other keys of a native multisig. */
+  cosigners?: Signer[];
 };
 
 /** Asset name of the `i`-th payment stream created by the transaction spending `seed` (D3). */
@@ -55,13 +59,13 @@ export const settingsUtxo = async (provider: IFetcher, settings: CreateOptions["
   (await provider.fetchAddressUTxOs(settings.address, settings.policyId + settings.tokenName))[0];
 
 /**
- * Creates one escrow per row in one transaction signed by `wallet`, at the payment stream address with the
+ * Creates one escrow per row in one transaction authorised by the wallet's key or `authorizer`, at the payment stream address with the
  * wallet's stake credential (D12), and pays the protocol fee to the treasury (D11). Returns the IDs in row order.
  */
 export async function createStreams(
   chain: Chain,
   rows: StreamRow[],
-  { asset, settings, version }: CreateOptions,
+  { asset, settings, version, authorizer, cosigners }: CreateOptions,
 ): Promise<{ txHash: string; ids: string[] }> {
   if (rows.length === 0) throw new Error("No payment streams to create");
   const labels = rows.map((r) => r.label ?? "");
@@ -72,7 +76,7 @@ export async function createStreams(
   const script = scriptOf([version], version.scriptHash);
   const refundTo = await wallet.getChangeAddress();
   const own = deserializeAddress(refundTo);
-  const payer: Credential = { type: "key", hash: own.pubKeyHash };
+  const payer: Credential = authorizer ? { type: "script", hash: authorizerHash(authorizer) } : { type: "key", hash: own.pubKeyHash };
   const networkId = networkIdOf(refundTo);
   const stake = own.stakeCredentialHash || own.stakeScriptCredentialHash;
   const escrowAddress = serializeAddressObj(
@@ -112,7 +116,9 @@ export async function createStreams(
   const minCoin = getOutputMinLovelace({ address: fee.treasury, amount: [{ unit: "lovelace", quantity: "0" }] });
   const treasury = isAda ? { lovelace: feeAmount > minCoin ? feeAmount : minCoin } : { [unit]: feeAmount };
 
-  const txHash = await send(chain, [
+  const txHash = await send(
+    chain,
+    [
       spend.pubKey({ utxo: seed }),
       referenceInput({ utxo: settingsNow }),
       mint.plutus({
@@ -123,8 +129,10 @@ export async function createStreams(
       }),
       ...escrows,
       ...(feeAmount > 0n ? [output({ address: fee.treasury, value: treasury })] : []),
-      guard.pubKey({ keyHash: payer.hash }),
+      await authorization(chain, authorizer),
       ...(labels.some((l) => l !== "") ? [message({ text: labels })] : []),
-  ]);
+    ],
+    cosigners,
+  );
   return { txHash, ids };
 }
