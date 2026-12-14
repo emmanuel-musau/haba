@@ -62,10 +62,11 @@
     <div class="card"><h3>The payer carries the risk</h3><p>Paying up front means trusting that the work will follow. If it does not, getting money back is a negotiation.</p></div>
   </div>
   <div class="grid g3" style="margin-top:28px">
-    <div class="card"><p>Catalyst proposals with "payroll" in the title: <b style="color:var(--paper)">0 of 4 funded</b></p></div>
+    <div class="card"><p>Catalyst proposals with "payroll" in the title: <b style="color:var(--paper)">4, none funded</b>. The need is raised, not yet built.</p></div>
     <div class="card"><p>ContractsLibrary's candidate tracker lists streaming as <b style="color:var(--paper)">not yet built</b></p></div>
-    <div class="card"><p>Stablecoins on Cardano: <b style="color:var(--paper)">about $55.6M</b>, with no native way to stream them as pay</p></div>
+    <div class="card"><p>Stablecoins on Cardano: <b style="color:var(--paper)">about $55.6M</b>, so pay can already be held in a stable unit</p></div>
   </div>
+  <div class="src">Catalyst Explorer, contracts-library#16, DefiLlama, checked 10 Dec 2026. Signs of a gap, not a measure of demand.</div>
 </section>
 
 <section class="slide">
@@ -73,11 +74,12 @@
   <h2>One escrow per stream. The contract decides who gets what, to the second.</h2>
   <div class="grid g4">
     <div class="card powder"><span class="pill">1</span><h3>Earned pay is final</h3><p>The payer can pause or end a stream, but never take back what was earned.</p></div>
-    <div class="card peri"><span class="pill">2</span><h3>Pay arrives on its own</h3><p>Vested pay goes to the payee's address on schedule. No claim, and anyone can send it.</p></div>
+    <div class="card peri"><span class="pill">2</span><h3>Pay arrives on its own</h3><p>Anyone can send vested pay to the payee. Payout agents do it each pay period, at most every 5 days. No claim needed.</p></div>
     <div class="card sand"><span class="pill">3</span><h3>The chain is the record</h3><p>No server, no database. Every figure comes from the stream's terms and the time.</p></div>
     <div class="card"><span class="pill" style="background:var(--peri);color:var(--ink)!important">4</span><h3>Limits are written down</h3><p>Open findings sit next to the features.</p></div>
   </div>
-  <p style="margin-top:48px">ADA or any Cardano native token. Payer, payee or guardian can be a wallet, a multisig or a DAO script.</p>
+  <p style="margin-top:40px;font-size:27px"><b style="color:var(--paper)">Accrued</b>: earned so far, rising every second. <b style="color:var(--paper)">Vested</b>: accrued pay unlocked at the end of each pay period. <b style="color:var(--paper)">Paid</b>: vested pay sent to the payee. Pause freezes both. Cancel sends all accrued pay to the payee, to the second, and the rest back to the payer.</p>
+  <p style="margin-top:16px;font-size:27px">ADA or any Cardano native token. Payer, payee or guardian can be a wallet, a multisig or a DAO script.</p>
 </section>
 
 <section class="slide">
@@ -142,18 +144,19 @@
     <div class="card"><div class="big" style="color:var(--powder)">7</div><p>streams open on preprod today</p></div>
   </div>
   <p style="margin-top:48px">Script on preprod: <span class="mono" style="font-size:26px">73c636955b1bbedcc0c017100b14b938d42973146e3c7d877ac13221</span></p>
+  <p style="margin-top:16px">Working today: the contract, the off-chain library, the web app and an hourly payout agent. Not yet: an audit or mainnet.</p>
 </section>
 
 <section class="slide">
   <div class="kicker">Business model</div>
-  <h2>0.5% once, at create. Payouts are free.</h2>
+  <h2>0.5% once, at create. None on payouts.</h2>
   <div class="grid g3">
-    <div class="card powder"><span class="pill">Protocol fee</span><p>50 basis points of the streamed total, paid by the payer to the treasury when the stream is created. The contract caps it at 1%.</p></div>
+    <div class="card powder"><span class="pill">Protocol fee</span><p>50 basis points of the stream's total, paid upfront by the payer to the treasury at create. Kept if the stream is cancelled. The contract caps it at 1%.</p></div>
     <div class="card peri"><span class="pill">Fixed for life</span><p>A stream's fee is set at create and never changes. A new rate needs 24 hours' public notice on chain.</p></div>
-    <div class="card sand"><span class="pill">Near-zero running cost</span><p>No servers or database. Payout agents are paid from each stream's refundable deposit, not by Haba.</p></div>
+    <div class="card sand"><span class="pill">Payouts</span><p>The payee gets all vested pay. A payout agent earns about 0.41 ADA per payout from the stream's ADA deposit, and pays the network fee from it. The rest of the deposit returns to the payer.</p></div>
   </div>
   <table>
-    <tr><th>Streamed through Haba in a year</th><th>Protocol revenue at 0.5%</th></tr>
+    <tr><th>Illustrative: if this much is streamed in a year</th><th>Protocol fees at 0.5%</th></tr>
     <tr><td>$1,000,000</td><td>$5,000</td></tr>
     <tr><td>$10,000,000</td><td>$50,000</td></tr>
     <tr><td>$50,000,000</td><td>$250,000</td></tr>
@@ -174,28 +177,29 @@
 <section class="slide">
   <div class="kicker">Go to market</div>
   <h2>Start where pay over time already happens.</h2>
-  <div class="grid g3">
-    <div class="card"><h3>1. Pilots</h3><p>One maintainer contract and one builder team paid through Haba, first on preprod, then on mainnet after the audit.</p></div>
-    <div class="card"><h3>2. Programmes</h3><p>Open-source maintainer programmes, funded Catalyst teams and DAO treasuries. One programme brings many streams.</p></div>
-    <div class="card"><h3>3. Built into apps</h3><p>The contract is open and needs no server, so wallets, treasuries and payroll apps can create streams for their own users.</p></div>
+  <div class="grid g4">
+    <div class="card"><h3>1. Preprod users</h3><p>A maintainer contract and a builder team run their real pay workflow on preprod. Targets, not commitments yet.</p></div>
+    <div class="card"><h3>2. Mainnet blockers</h3><p>Tag the fee output, add an own index, move to a tagged ContractsLibrary release, then an external audit.</p></div>
+    <div class="card"><h3>3. Mainnet pilot</h3><p>Real contracts with small amounts and a guardian, then programmes: maintainers, Catalyst teams, DAO treasuries.</p></div>
+    <div class="card"><h3>4. Built into apps</h3><p>The contract is open and needs no server, so wallets and treasury apps can create streams for their users.</p></div>
   </div>
-  <p style="margin-top:56px">Each stream pays its fee once, at create. Revenue grows with the value streamed, not with headcount.</p>
+  <p style="margin-top:56px">Funding goes to the audit and the indexer, the two costs between this prototype and a mainnet pilot. Fees then grow with the value streamed.</p>
 </section>
 
 <section class="slide">
   <div class="kicker">Limits and next steps</div>
   <h2>What stands between preprod and mainnet.</h2>
   <div class="grid g2">
-    <div class="card"><h3>Known limits</h3><ul>
-      <li>Unaudited. ContractsLibrary is pre-release</li>
-      <li>The protocol fee output is untagged. It must be fixed before a second script version or mainnet</li>
-      <li>The app reads streams from a public indexer, with no own index</li>
+    <div class="card"><h3>Blockers to mainnet, in order</h3><ul>
+      <li>Tag the protocol fee output. Untagged, two script versions in one transaction could share one fee output</li>
+      <li>Move off the pre-release ContractsLibrary to a tagged release</li>
+      <li>An own index: the app reads streams from a public indexer today</li>
+      <li>An external audit. Haba is unaudited</li>
     </ul></div>
-    <div class="card powder"><h3>Next</h3><ul>
-      <li>An external audit</li>
-      <li>An indexer for streams and history</li>
+    <div class="card powder"><h3>After mainnet</h3><ul>
+      <li>Stream history and reports from the index</li>
       <li>Private amounts</li>
-      <li>Mainnet, with first pilot payers</li>
+      <li>Integrations with wallets and treasury apps</li>
     </ul></div>
   </div>
 </section>
