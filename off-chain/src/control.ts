@@ -29,7 +29,7 @@ export type ControlOptions = {
 };
 
 /** Clock in and clock out lose the payee at most the range's width (D29), so they default to two minutes. */
-const CLOCK_VALID_FOR_MS = 120_000;
+export const CLOCK_VALID_FOR_MS = 120_000;
 
 type Bounds = { lower: bigint; upper: bigint };
 

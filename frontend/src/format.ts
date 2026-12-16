@@ -23,6 +23,14 @@ export function amountParts(quantity: bigint, decimals: number, places: number):
   return { whole, fraction: `.${fraction}` };
 }
 
+const two = (n: bigint) => n.toString().padStart(2, "0");
+
+/** A duration as hh:mm:ss. */
+export const formatClock = (ms: bigint) => `${two(ms / 3_600_000n)}:${two((ms / 60_000n) % 60n)}:${two((ms / 1000n) % 60n)}`;
+
+/** A duration as hours and minutes, such as "41 h 12 m". */
+export const formatHours = (ms: bigint) => `${ms / 3_600_000n} h ${two((ms / 60_000n) % 60n)} m`;
+
 export const shortHex = (hex: string) => `${hex.slice(0, 8)}…${hex.slice(-6)}`;
 
 export const shortAddress = (address: string) => `${address.slice(0, 12)}…${address.slice(-6)}`;

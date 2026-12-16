@@ -24,7 +24,8 @@ const at = (iso: string) => formatDateTime(BigInt(Date.parse(iso)));
 const refusals: [RegExp, (m: RegExpExecArray) => string][] = [
   [/already paused/, () => copy.rejections.alreadyPaused],
   [/is not paused/, () => copy.rejections.notPaused],
-  [/can (?:resume|clock in) from (\S+)/, (m) => copy.rejections.tooEarly(at(m[1]!))],
+  [/can (?:resume|clock in|clock out) from (\S+)/, (m) => copy.rejections.tooEarly(at(m[1]!))],
+  [/Clock in is open from (\S+) to (\S+)/, (m) => copy.rejections.clockInWindow(at(m[1]!), at(m[2]!))],
   [/resumes when its payee clocks in/, () => copy.rejections.resumeHourly],
   [/cannot be topped up/, () => copy.rejections.addFundsHourly],
   [/only adds funds and moves the end later/, () => copy.rejections.addFundsShrinks],
