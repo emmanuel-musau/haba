@@ -1,4 +1,6 @@
 import {
+  cancel,
+  earned,
   type Escrow,
   history,
   payout,
@@ -63,6 +65,70 @@ function Withdraw({
               : copy.incoming.nothingYet}
           </p>
         ))}
+      <TxPanel
+        state={tx.state}
+        outcome={(built) => (
+          <OutcomeList
+            lines={[
+              {
+                label: copy.incoming.youReceive,
+                value: formatAsset(
+                  heldBy(built, "payee", d.asset).asset,
+                  d.asset,
+                ),
+              },
+              networkFeeLine(built),
+            ]}
+          />
+        )}
+        onSign={tx.sign}
+        onBack={tx.back}
+        onClose={tx.reset}
+      />
+    </div>
+  );
+}
+
+function Cancel({
+  escrow,
+  connected,
+  onClose,
+  onDone,
+}: {
+  escrow: Escrow;
+  connected: Connected;
+  onClose(): void;
+  onDone(): void;
+}) {
+  const now = useChainNow();
+  const tx = useTransaction(connected);
+  const d = escrow.datum;
+  return (
+    <div className="flex flex-col gap-3 rounded-inner bg-bg p-5">
+      {(tx.state.step === "idle" || tx.state.step === "failed") && (
+        <>
+          <p className="text-small">
+            {copy.incoming.cancelStream(
+              formatAsset(earned(d, now) - d.paid, d.asset),
+            )}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="dangerSign"
+              onClick={() =>
+                void tx
+                  .run((chain) => cancel(chain, escrow.utxo, { versions }))
+                  .then((ok) => ok && onDone())
+              }
+            >
+              {copy.create.reviewAndSign}
+            </Button>
+            <Button variant="quiet" onClick={onClose}>
+              {copy.outgoing.keepStream}
+            </Button>
+          </div>
+        </>
+      )}
       <TxPanel
         state={tx.state}
         outcome={(built) => (
@@ -154,7 +220,7 @@ function Payouts({ escrow }: { escrow: Escrow }) {
   );
 }
 
-/** A payee's next vesting, the automatic payout note, withdraw, payouts and statement for one stream. */
+/** A payee's automatic payout note, withdraw, payouts, statement and cancel for one stream. */
 export function PayeeStream({
   escrow,
   connected,
@@ -164,18 +230,31 @@ export function PayeeStream({
   connected: Connected;
   onChanged(): void;
 }) {
-  const [withdrawing, setWithdrawing] = useState(false);
+  const [open, setOpen] = useState<"withdraw" | "cancel" | null>(null);
+  const toggle = (panel: "withdraw" | "cancel") =>
+    setOpen((o) => (o === panel ? null : panel));
   return (
     <div className="flex flex-col gap-3 border-t border-line pt-3.5">
       <p className="text-small text-text-2">{copy.incoming.automatic}</p>
       <div className="flex flex-wrap gap-2">
-        <Button variant="quiet" onClick={() => setWithdrawing((w) => !w)}>
+        <Button variant="quiet" onClick={() => toggle("withdraw")}>
           {copy.incoming.withdraw}
         </Button>
         <Payouts escrow={escrow} />
+        <Button variant="quiet" onClick={() => toggle("cancel")}>
+          {copy.incoming.cancelButton}
+        </Button>
       </div>
-      {withdrawing && (
+      {open === "withdraw" && (
         <Withdraw escrow={escrow} connected={connected} onDone={onChanged} />
+      )}
+      {open === "cancel" && (
+        <Cancel
+          escrow={escrow}
+          connected={connected}
+          onClose={() => setOpen(null)}
+          onDone={onChanged}
+        />
       )}
     </div>
   );
