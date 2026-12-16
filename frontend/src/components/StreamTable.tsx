@@ -31,6 +31,7 @@ import { Button } from "./States";
 import { networkFeeLine, OutcomeList, TxPanel } from "./TxPanel";
 
 type Action = "pause" | "resume" | "addFunds" | "cancel";
+type Role = "payer" | "guardian";
 type Filter = keyof typeof copy.outgoing.filters;
 
 const filterOf: Record<Exclude<Status, "cancelled">, Filter> = {
@@ -44,13 +45,13 @@ const filterOf: Record<Exclude<Status, "cancelled">, Filter> = {
 
 const days = (ms: bigint) => Number((ms * 10n) / DAY_MS) / 10;
 
-/** The actions a payer has on a stream in its state. */
-function actionsOf({ datum: d }: Escrow, status: Status): Action[] {
+/** The actions `role` has on a stream in its state; a guardian cannot add funds. */
+function actionsOf({ datum: d }: Escrow, status: Status, role: Role): Action[] {
   const clocked = d.kind.type === "clocked";
   return [
     ...(status === "paused" && !clocked ? (["resume"] as const) : []),
     ...((clocked ? status === "clockedIn" : d.pausedAt === null && status !== "ended") ? (["pause"] as const) : []),
-    ...(!clocked ? (["addFunds"] as const) : []),
+    ...(!clocked && role === "payer" ? (["addFunds"] as const) : []),
     "cancel" as const,
   ];
 }
@@ -59,7 +60,7 @@ function actionsOf({ datum: d }: Escrow, status: Status): Action[] {
 const endAfterAdding = ({ start, end, asset }: Escrow["datum"], add: bigint) => start + ((end - start) * (asset.total + add)) / asset.total;
 
 /** What an action does, at `upper` (or `lower` for resume) of the built transaction, or at `now` before it is built (D25). */
-function actionOutcome(action: Action, escrow: Escrow, reference: string, add: bigint, now: bigint, built?: BuiltTx): ReactNode {
+function actionOutcome(role: Role, action: Action, escrow: Escrow, reference: string, add: bigint, now: bigint, built?: BuiltTx): ReactNode {
   const { datum: d } = escrow;
   const { isAda } = unitOf(d.asset);
   const { lower, upper } = built ? boundsOf(built) : { lower: now, upper: now };
@@ -75,7 +76,8 @@ function actionOutcome(action: Action, escrow: Escrow, reference: string, add: b
     const owed = earned(d, upper) - d.paid;
     const rest = d.asset.total - d.paid - owed;
     const refund = built ? heldBy(built, "refund", d.asset).lovelace : lovelaceOf(escrow.utxo);
-    text = copy.outcome.cancel(payee, formatAsset(owed, d.asset), formatAsset(rest, d.asset), formatAmount(refund - (isAda ? rest : 0n), 6));
+    const payer = role === "payer" ? null : shortAddress(d.refundTo);
+    text = copy.outcome.cancel(payee, formatAsset(owed, d.asset), payer, formatAsset(rest, d.asset), formatAmount(refund - (isAda ? rest : 0n), 6));
   }
   return (
     <div className="flex flex-col gap-3.5">
@@ -93,6 +95,7 @@ const jobs: Record<Action, (chain: Chain, escrow: Escrow, add: bigint) => Promis
 };
 
 function ActionPanel({
+  role,
   action,
   escrow,
   reference,
@@ -100,6 +103,7 @@ function ActionPanel({
   onClose,
   onDone,
 }: {
+  role: Role;
   action: Action;
   escrow: Escrow;
   reference: string;
@@ -124,7 +128,7 @@ function ActionPanel({
           {(p) => <input {...p} className={`${figureInputClass} max-w-xs`} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />}
         </Field>
       )}
-      {tx.state.step === "idle" && add !== null && actionOutcome(action, escrow, reference, add, now)}
+      {tx.state.step === "idle" && add !== null && actionOutcome(role, action, escrow, reference, add, now)}
       {(tx.state.step === "idle" || tx.state.step === "failed") && (
         <div className="grid grid-cols-[1fr_auto] gap-2.5">
           <Button
@@ -141,7 +145,7 @@ function ActionPanel({
       )}
       <TxPanel
         state={tx.state}
-        outcome={(built) => actionOutcome(action, escrow, reference, add ?? 0n, now, built)}
+        outcome={(built) => actionOutcome(role, action, escrow, reference, add ?? 0n, now, built)}
         onSign={tx.sign}
         onBack={tx.back}
         onClose={() => (tx.state.step === "confirmed" ? onClose() : tx.reset())}
@@ -154,18 +158,22 @@ const th = "pr-2.5 pb-2.5 text-left text-[13px] font-medium whitespace-nowrap te
 const td = "h-12 border-t border-line py-2.5 pr-2.5 align-middle text-[15px]";
 const figure = `${td} figures whitespace-nowrap text-right`;
 
-/** The payer's outgoing payments: the title with `actions`, status filters, each stream's terms and live figures, its actions, and a totals row per asset. */
+/** A payer's outgoing payments (status filters, header `actions`, totals) or a guardian's streams you oversee: each stream's terms, live figures and actions. */
 export function StreamTable({
+  role,
   streams,
   connected,
   onChanged,
   actions: headerActions,
 }: {
+  role: Role;
   streams: Escrow[];
   connected: Connected;
   onChanged(): void;
-  actions: ReactNode;
+  actions?: ReactNode;
 }) {
+  const payer = role === "payer";
+  const title = payer ? copy.outgoing.title : copy.oversee.title;
   const now = useChainNow();
   const [filter, setFilter] = useState<Filter>("all");
   const [open, setOpen] = useState<{ id: string; action: Action } | null>(null);
@@ -182,20 +190,22 @@ export function StreamTable({
     <>
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between sm:gap-6">
         <div className="flex flex-col gap-3.5">
-          <h1 className="text-title-l font-extrabold">{copy.outgoing.title}</h1>
-          <Choice
-            label={copy.figures.status}
-            hideLabel
-            value={filter}
-            onChange={setFilter}
-            options={(Object.keys(copy.outgoing.filters) as Filter[]).map((f) => ({ value: f, label: `${copy.outgoing.filters[f]} ${count(f)}` }))}
-          />
+          <h1 className="text-title-l font-extrabold">{title}</h1>
+          {payer && (
+            <Choice
+              label={copy.figures.status}
+              hideLabel
+              value={filter}
+              onChange={setFilter}
+              options={(Object.keys(copy.outgoing.filters) as Filter[]).map((f) => ({ value: f, label: `${copy.outgoing.filters[f]} ${count(f)}` }))}
+            />
+          )}
         </div>
-        <div className="flex gap-2.5">{headerActions}</div>
+        {payer ? <div className="flex gap-2.5">{headerActions}</div> : <p className="max-w-[470px] text-body text-text-2">{copy.oversee.intro}</p>}
       </header>
-      <section aria-label={copy.outgoing.title} className="overflow-x-auto rounded-3xl bg-surface px-6 pt-[22px] pb-2 sm:rounded-panel">
+      <section aria-label={title} className="overflow-x-auto rounded-3xl bg-surface px-6 pt-[22px] pb-2 sm:rounded-panel">
         <table className="w-full min-w-[1272px] table-fixed border-collapse">
-          <caption className="sr-only">{copy.outgoing.title}</caption>
+          <caption className="sr-only">{title}</caption>
           <colgroup>
             {[140, 120, 110, 150, 140, 136, 130, 120, 226].map((w, i) => (
               <col key={i} style={{ width: w }} />
@@ -219,11 +229,16 @@ export function StreamTable({
               const { id, datum: d } = escrow;
               const { decimals } = assetInfo(d.asset);
               const split = splitOf(d, now);
-              const actions = actionsOf(escrow, status);
+              const actions = actionsOf(escrow, status, role);
               return [
                 <tr key={id}>
                   <td className={`${td} figures truncate pl-2 font-semibold`} title={d.payee}>
                     {shortAddress(d.payee)}
+                    {!payer && (
+                      <span className="block truncate text-[12px] font-normal text-text-3" title={d.refundTo}>
+                        {copy.oversee.paidBy(shortAddress(d.refundTo))}
+                      </span>
+                    )}
                   </td>
                   <td className={`${td} truncate text-text-2`} title={references[id]}>
                     {references[id] ?? "…"}
@@ -265,6 +280,7 @@ export function StreamTable({
                     <td colSpan={9} className="pb-4">
                       <div className="sticky left-0 max-w-[min(640px,calc(100vw-4rem))]">
                         <ActionPanel
+                          role={role}
                           action={open.action}
                           escrow={escrow}
                           reference={references[id] ?? ""}
@@ -280,7 +296,7 @@ export function StreamTable({
             })}
           </tbody>
           <tfoot>
-            {totals.map((t) => {
+            {payer && totals.map((t) => {
               const { ticker, decimals } = assetInfo(t.asset);
               const foot = "border-t-2 border-text py-2.5 pr-2.5 text-[15px] font-semibold";
               return (
@@ -306,7 +322,7 @@ export function StreamTable({
           </tfoot>
         </table>
         <p className="px-2 py-3 text-[13px] text-text-3">
-          {copy.everywhere.amountsIn(totals.map((t) => assetInfo(t.asset).ticker).join(", "))} {copy.outgoing.noAddFundsHourly}
+          {copy.everywhere.amountsIn(totals.map((t) => assetInfo(t.asset).ticker).join(", "))} {payer && copy.outgoing.noAddFundsHourly}
         </p>
       </section>
     </>

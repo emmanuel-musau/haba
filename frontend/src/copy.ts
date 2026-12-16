@@ -100,8 +100,8 @@ export const copy = {
     totalAda: (ada: string, deposit: string) => `and ${ada} ADA, of which ${deposit} ADA is refundable`,
     beforeYouSign: "Before you sign",
     oneSignature: (payee: string) => `Your wallet asks for one signature. Payouts carry no fee, so ${payee} receives everything accrued.`,
-    cancel: (payee: string, payeeAmount: string, payerAmount: string, deposit: string) =>
-      `${payee} receives ${payeeAmount} now. You receive ${payerAmount} and a ${deposit} ADA deposit refund.`,
+    cancel: (payee: string, payeeAmount: string, payer: string | null, payerAmount: string, deposit: string) =>
+      `${payee} receives ${payeeAmount} now. ${payer === null ? "You receive" : `${payer} receives`} ${payerAmount} and a ${deposit} ADA deposit refund.`,
     pause: (amount: string) => `Accrual stops at ${amount}. No funds move now. On resume, the end date moves later by the time paused.`,
     resume: (payee: string, n: number) => `${payee} starts accruing again. The end date moves later by the ${n} days it was paused.`,
     addFunds: (amount: string, reference: string, n: number, payee: string) =>
@@ -186,8 +186,7 @@ export const copy = {
   oversee: {
     title: "Streams you oversee",
     intro: "You can pause, resume or cancel these streams. You cannot add funds, and accrued pay cannot be reversed.",
-    actionsOnly:
-      "Only pause, resume and cancel are available here. Each action shows its outcome and network fee before your wallet asks for a signature.",
+    paidBy: (payer: string) => `paid by ${payer}`,
     multisig: (k: number, n: number) => `This guardian is a multisig. ${k} of ${n} credentials must approve.`,
     credentialThisWallet: (i: number) => `Credential ${i}, this wallet`,
     approved: "Approved",

@@ -58,6 +58,25 @@ function RoleView({ role }: { role: Role }) {
     ) : skeleton ? (
       <Skeleton />
     ) : null;
+  if (role === "guardian")
+    return (
+      <>
+        {failed && <RefreshFailed onRetry={refresh} />}
+        {streams.length > 0 ? (
+          <StreamTable
+            role="guardian"
+            streams={streams}
+            connected={connected}
+            onChanged={refresh}
+          />
+        ) : (
+          <>
+            <h1 className="text-title-l font-extrabold">{titles.guardian}</h1>
+            <Message title={copy.oversee.empty} />
+          </>
+        )}
+      </>
+    );
   if (role === "payer")
     return (
       <PayerView
@@ -82,29 +101,23 @@ function RoleView({ role }: { role: Role }) {
       {streams.length > 0 ? (
         <StreamList
           streams={streams}
-          extra={
-            role === "payee"
-              ? (e) => (
-                  <PayeeStream
-                    escrow={e}
-                    connected={connected}
-                    onChanged={refresh}
-                    onCancelled={(txHash) => {
-                      setCancelled(txHash);
-                      refresh();
-                    }}
-                  />
-                )
-              : undefined
-          }
+          extra={(e) => (
+            <PayeeStream
+              escrow={e}
+              connected={connected}
+              onChanged={refresh}
+              onCancelled={(txHash) => {
+                setCancelled(txHash);
+                refresh();
+              }}
+            />
+          )}
         />
-      ) : role === "payee" ? (
+      ) : (
         <Message
           title={copy.states.emptyPayee.title}
           body={copy.states.emptyPayee.body(connected.address)}
         />
-      ) : (
-        <Message title={copy.oversee.empty} />
       )}
     </>
   );
@@ -146,6 +159,7 @@ function PayerView({
         </>
       ) : (
         <StreamTable
+          role="payer"
           streams={streams}
           connected={connected}
           onChanged={refresh}
@@ -176,7 +190,7 @@ export function App() {
 function RolePage({ role }: { role: Role }) {
   return (
     <AppShell role={role}>
-      {role !== "payer" && (
+      {role === "payee" && (
         <h1 className="text-title-l font-extrabold">{titles[role]}</h1>
       )}
       <RoleView key={role} role={role} />
