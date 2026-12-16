@@ -1,4 +1,4 @@
-import { earned, nextVestingDate, type PaymentStreamDatum, vested } from "haba-off-chain";
+import { constant, earned, nextVestingDate, type PaymentStreamDatum, vested, windowClosed } from "haba-off-chain";
 
 import { copy } from "./copy";
 import { formatDate, formatDateTime } from "./format";
@@ -7,11 +7,21 @@ export type Status = keyof typeof copy.status;
 
 /** The status a stream shows at `now` (app-design.md, States). */
 export function statusOf(d: PaymentStreamDatum, now: bigint): Exclude<Status, "cancelled"> {
+  if (d.kind.type === "clocked") {
+    if (now < d.start) return "scheduled";
+    if (earned(d, now) >= d.asset.total || windowClosed(d, now)) return "ended";
+    return sessionStart(d, now) !== null ? "clockedIn" : "clockedOut";
+  }
   if (d.pausedAt !== null) return "paused";
   if (now < d.start) return "scheduled";
   if (earned(d, now) >= d.asset.total) return "ended";
-  if (d.kind.type === "clocked") return d.kind.clockedInAt !== null ? "clockedIn" : "clockedOut";
   return "active";
+}
+
+/** When a clocked stream's open session began, or null when none is open or it passed its 24 hours by `now` (D29). */
+export function sessionStart(d: PaymentStreamDatum, now: bigint): bigint | null {
+  if (d.kind.type !== "clocked" || d.kind.clockedInAt === null || d.pausedAt !== null) return null;
+  return now < d.kind.clockedInAt + constant("max_session_ms") ? d.kind.clockedInAt : null;
 }
 
 /** When a stream next vests at `now`, or how it pays when it has no single next date. */

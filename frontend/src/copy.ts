@@ -176,8 +176,9 @@ export const copy = {
       thisSession: "This session",
       workedTime: "Worked time",
       hoursRemaining: "Hours remaining",
+      accruedSession: "Accrued this session",
       pausedUntilClockIn: "Accrual is paused until you clock in.",
-      sessionLimit: "A session counts for at most 24 hours. You'll be notified at 23 hours.",
+      sessionLimit: "A session counts for at most 24 hours.",
       minutesLeft: (n: number) =>
         `${n} minutes left in this session. Time after 24 hours is not counted. Clock out, then clock in to start a new session.`,
     },
