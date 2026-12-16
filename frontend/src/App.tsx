@@ -13,6 +13,7 @@ import {
   useSkeleton,
 } from "./components/States";
 import { AppShell, WalletConnect } from "./components/Shell";
+import { TxPanel } from "./components/TxPanel";
 import { StreamList } from "./components/StreamList";
 import { StreamTable } from "./components/StreamTable";
 import { copy } from "./copy";
@@ -30,6 +31,7 @@ function RoleView({ role }: { role: Role }) {
   const { state, recheck } = useWallet();
   const connected = state.status === "connected" ? state : null;
   const { streams, failed, refresh } = useStreams(role, connected, recheck);
+  const [cancelled, setCancelled] = useState<string | null>(null);
   const skeleton = useSkeleton(
     connected !== null && streams === null && !failed,
   );
@@ -68,6 +70,15 @@ function RoleView({ role }: { role: Role }) {
   return (
     <>
       {failed && <RefreshFailed onRetry={refresh} />}
+      {cancelled && (
+        <TxPanel
+          state={{ step: "confirmed", txHash: cancelled }}
+          outcome={() => null}
+          onSign={() => {}}
+          onBack={() => {}}
+          onClose={() => setCancelled(null)}
+        />
+      )}
       {streams.length > 0 ? (
         <StreamList
           streams={streams}
@@ -78,6 +89,10 @@ function RoleView({ role }: { role: Role }) {
                     escrow={e}
                     connected={connected}
                     onChanged={refresh}
+                    onCancelled={(txHash) => {
+                      setCancelled(txHash);
+                      refresh();
+                    }}
                   />
                 )
               : undefined

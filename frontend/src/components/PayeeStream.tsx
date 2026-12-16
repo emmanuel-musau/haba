@@ -93,12 +93,12 @@ function Cancel({
   escrow,
   connected,
   onClose,
-  onDone,
+  onCancelled,
 }: {
   escrow: Escrow;
   connected: Connected;
   onClose(): void;
-  onDone(): void;
+  onCancelled(txHash: string): void;
 }) {
   const now = useChainNow();
   const tx = useTransaction(connected);
@@ -116,9 +116,9 @@ function Cancel({
             <Button
               variant="dangerSign"
               onClick={() =>
-                void tx
-                  .run((chain) => cancel(chain, escrow.utxo, { versions }))
-                  .then((ok) => ok && onDone())
+                void tx.run((chain) =>
+                  cancel(chain, escrow.utxo, { versions }).then(onCancelled),
+                )
               }
             >
               {copy.create.reviewAndSign}
@@ -147,7 +147,7 @@ function Cancel({
         )}
         onSign={tx.sign}
         onBack={tx.back}
-        onClose={tx.reset}
+        onClose={() => (tx.state.step === "confirmed" ? onClose() : tx.reset())}
       />
     </div>
   );
@@ -225,10 +225,12 @@ export function PayeeStream({
   escrow,
   connected,
   onChanged,
+  onCancelled,
 }: {
   escrow: Escrow;
   connected: Connected;
   onChanged(): void;
+  onCancelled(txHash: string): void;
 }) {
   const [open, setOpen] = useState<"withdraw" | "cancel" | null>(null);
   const toggle = (panel: "withdraw" | "cancel") =>
@@ -253,7 +255,7 @@ export function PayeeStream({
           escrow={escrow}
           connected={connected}
           onClose={() => setOpen(null)}
-          onDone={onChanged}
+          onCancelled={onCancelled}
         />
       )}
     </div>
